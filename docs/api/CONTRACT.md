@@ -210,6 +210,13 @@ refresh tokens last 30 days (`FS_MCP_REFRESH_TOKEN_TTL_DAYS`). Web session token
 at `/mcp`. Deactivating or deleting a user stops their connector on the next call and refresh.
 The issuer and resource URLs come from `FS_PUBLIC_BASE_URL`, which must be the public https address.
 
-Tools: `whoami`, `list_users`, `get_user` (more tools are added as the other modules land; each
-calls the same service as the matching route above).
+Tools (each calls the same service as the matching route above, so permissions are identical):
 
+- Identity: `whoami`, `list_users`, `get_user`.
+- Projects: `list_projects`, `get_project`, `get_project_stats`, `list_project_assignments`,
+  `list_documents`, `read_document_text` (`{file_id,offset?,max_chars?}` →
+  `{file,supported,note,text,offset,total_chars,next_offset}`; txt/md/csv/docx, PDFs best effort).
+- Questionnaires: `questionnaire_format`, `validate_questionnaire`, `list_questionnaires`,
+  `get_questionnaire`, `get_questionnaire_version`, `create_questionnaire_draft`,
+  `add_questionnaire_version_draft`, `edit_questionnaire_draft` (drafts only, `source="claude"`;
+  no submit/approve/delete tools).
