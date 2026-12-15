@@ -104,10 +104,13 @@ WorkDay: `{id,day,checked_in_at,check_in_location,checked_out_at,auto_closed}`.
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | /uploads | idempotent start `{client_id,filename,content_type,total_bytes,purpose:"recording"|"attachment"|"voice_note"|"document"}` → `{upload_id,received_bytes,chunk_bytes}` |
-| PUT | /uploads/{upload_id}?offset=N | body = raw bytes; → `{received_bytes}`; wrong offset → 409 with current `received_bytes` |
-| POST | /uploads/{upload_id}/complete | → `{file_id}` |
-| GET | /files/{file_id}/url | → `{url,expires_at}` short-lived download link (permission-checked) |
+| POST | /uploads | idempotent start `{client_id,filename,content_type,total_bytes,purpose:"recording"|"attachment"|"voice_note"|"document"}` → `{upload_id,received_bytes,total_bytes,chunk_bytes,file_id}` (201; 200 on repeat with the current state) |
+| GET | /uploads/{upload_id} | owner only: current `{upload_id,received_bytes,total_bytes,chunk_bytes,file_id}` (resume after app restart) |
+| PUT | /uploads/{upload_id}?offset=N | body = raw bytes (≤ `chunk_bytes`); → `{received_bytes}`; wrong offset → 409 with `details:[{field:"received_bytes",issue:"<current>"}]` |
+| POST | /uploads/{upload_id}/complete | → `{file_id}` (idempotent); 409 while bytes are missing |
+| GET | /files/{file_id} | `{id,filename,content_type,size_bytes,sha256,created_at}` (permission-checked) |
+| GET | /files/{file_id}/url | → `{url,expires_at}` short-lived signed link to `/files/{id}/download` (permission-checked) |
+| GET | /files/{file_id}/download?token=… | no bearer token (usable by `<audio>`/`<img>`); streams the file; supports a single `Range` (206/416) |
 | GET | /surveys/{id}/insights | entries with attachments, threaded by `parent_id` |
 | POST | /surveys/{id}/insights | idempotent `{client_id,kind:"note"|"voice"|"chat",text?,audio_file_id?,parent_id?,attachments:[{client_id,file_id,caption?}]}` |
 | PATCH | /insights/{id} | `{text}` (author only; keeps a revision) |
@@ -115,6 +118,14 @@ WorkDay: `{id,day,checked_in_at,check_in_location,checked_out_at,auto_closed}`.
 | GET | /insights/{id}/revisions | |
 | POST | /insights/{id}/attachments | idempotent `{client_id,file_id,caption?}` |
 | DELETE | /attachments/{id} | |
+
+Upload rules: content types per purpose (recording/voice_note: audio, incl. `video/webm`/`video/mp4`
+from MediaRecorder; document: PDF/Office/text/images; attachment: those plus audio/video). Size
+limits: `recording_max_upload_bytes` for recordings, `max_upload_bytes` otherwise (see `/v1/config`).
+Who can read a file: admins; the uploader; the surveyor whose survey the file is linked to (insight
+attachment, voice note, recording); surveyors actively assigned to a project that lists it as a
+document. A `file_id` can be linked (insight, attachment, recording) only by its uploader and only if
+it was uploaded with the matching purpose.
 
 InsightEntry: `{id,client_id,survey_id,author:{id,full_name,role},parent_id,kind,text,audio_file_id,transcript_status,revision,attachments:[{id,file_id,filename,content_type,caption}],created_at,updated_at}`.
 

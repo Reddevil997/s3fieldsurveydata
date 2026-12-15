@@ -35,10 +35,15 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
     local_storage_dir: str = "/data/files"
     storage_backend: str = "local"  # "local" (default, a Docker volume) or "s3" (any S3-compatible service)
+    file_url_secret: str = ""  # HMAC key for signed download links; set in production
+    file_url_ttl_seconds: int = 900
 
     # Speech to text (pluggable; "none" leaves transcripts pending)
-    stt_provider: str = "none"
+    stt_provider: str = "none"  # none | sarvam | google | whisper
     stt_api_key: str = ""
+    stt_whisper_url: str = ""  # base URL of a self-hosted OpenAI-compatible whisper server
+    stt_model: str = ""  # provider model override (e.g. saarika:v2.5, large-v3)
+    stt_timeout_seconds: int = 600
 
     # Bootstrap superroot (used only by the `bootstrap` command)
     bootstrap_username: str = "superroot"
