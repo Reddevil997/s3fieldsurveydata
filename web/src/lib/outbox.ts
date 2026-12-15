@@ -23,6 +23,7 @@ export type OutboxItem = {
   next_attempt_at: number
   status: 'pending' | 'rejected'
   error?: unknown
+  owner?: string          // user id that created the item; only that user's session sends it
 }
 
 export type UploadBody = { filename: string; content_type: string; purpose: 'recording' | 'attachment' | 'voice_note' | 'document' }
@@ -40,6 +41,12 @@ class OutboxDB extends Dexie {
 export const db = new OutboxDB()
 
 export const newId = () => crypto.randomUUID()
+
+/** Id of the logged-in user (cached by the session), or null when logged out. */
+export function currentUserId(): string | null {
+  try { return JSON.parse(localStorage.getItem('fs.me') ?? 'null')?.user?.id ?? null } catch { return null }
+}
+const mine = (it: OutboxItem, uid: string | null) => uid !== null && (it.owner ?? uid) === uid
 export const ref = (client_id: string) => `@ref:${client_id}`
 
 const listeners = new Set<() => void>()
@@ -49,7 +56,7 @@ const notify = () => listeners.forEach((fn) => fn())
 
 export async function enqueue(kind: string, path: string, body: unknown, opts: { client_id?: string; method?: Method; meta?: Record<string, unknown> } = {}) {
   const client_id = opts.client_id ?? newId()
-  await db.items.put({ client_id, kind, path, method: opts.method, body, meta: opts.meta, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending' })
+  await db.items.put({ client_id, kind, path, method: opts.method, body, meta: opts.meta, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending', owner: currentUserId() ?? undefined })
   notify()
   void flush()
   return client_id
@@ -60,7 +67,7 @@ export async function enqueueUpload(blob: Blob, body: UploadBody, meta?: Record<
   const client_id = newId()
   await db.transaction('rw', db.blobs, db.items, async () => {
     await db.blobs.put({ client_id, blob })
-    await db.items.put({ client_id, kind: 'upload', path: '/uploads', body, meta, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending' })
+    await db.items.put({ client_id, kind: 'upload', path: '/uploads', body, meta, created_at: Date.now(), attempts: 0, next_attempt_at: 0, status: 'pending', owner: currentUserId() ?? undefined })
   })
   notify()
   void flush()
@@ -75,7 +82,7 @@ const inflight = new Set<string>()
  */
 export async function appendToBatch<T>(kind: string, path: string, listKey: string, entries: T[], maxEntries = 100) {
   const last = (await db.items.where('kind').equals(kind).sortBy('created_at')).reverse()
-    .find((it) => it.status === 'pending' && it.attempts === 0 && !inflight.has(it.client_id))
+    .find((it) => it.status === 'pending' && it.attempts === 0 && !inflight.has(it.client_id) && mine(it, currentUserId()))
   const list = last ? ((last.body as Record<string, T[]>)[listKey] ?? []) : []
   if (last && list.length + entries.length <= maxEntries) {
     await db.items.update(last.client_id, { body: { ...(last.body as object), [listKey]: [...list, ...entries] } })
@@ -160,7 +167,9 @@ export async function flush() {
   flushing = true
   let progressed = false
   try {
-    const due = await db.items.where('status').equals('pending').sortBy('created_at')
+    const uid = currentUserId()
+    // Items wait for the user who created them: another user's session never uploads them.
+    const due = (await db.items.where('status').equals('pending').sortBy('created_at')).filter((it) => mine(it, uid))
     const rejected = new Set((await db.items.where('status').equals('rejected').primaryKeys()) as string[])
     const pending = new Set(due.map((d) => d.client_id))
     for (const it of due) {
@@ -216,7 +225,10 @@ export async function flush() {
 
 const backoff = (n: number) => Math.min(5000 * 2 ** n, 300000) // 5 s rising to 5 min
 
-export const pendingCount = () => db.items.where('status').equals('pending').count()
+export const pendingCount = async () => {
+  const uid = currentUserId()
+  return (await db.items.where('status').equals('pending').toArray()).filter((it) => mine(it, uid)).length
+}
 export const rejectedItems = () => db.items.where('status').equals('rejected').sortBy('created_at')
 export const serverIdFor = async (client_id: string) => (await db.refs.get(client_id))?.server_id ?? null
 

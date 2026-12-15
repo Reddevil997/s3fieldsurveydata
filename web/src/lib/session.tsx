@@ -1,3 +1,4 @@
+import { pendingCount } from './outbox'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api, getToken, HttpError, setToken } from './api'
 
@@ -28,7 +29,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const m = { user: r.user, allowed_actions: r.allowed_actions }
     setToken(r.token); localStorage.setItem(ME_KEY, JSON.stringify(m)); setMe(m)
   }
-  const logout = async () => { try { await api('/auth/logout', { method: 'POST' }) } finally { setToken(null); localStorage.removeItem(ME_KEY); setMe(null) } }
+  const logout = async () => {
+    const waiting = await pendingCount()
+    if (waiting > 0 && !window.confirm(`${waiting} item(s) are not synced yet. They stay on this phone and upload when you log in again. Log out anyway?`)) return
+    try { await api('/auth/logout', { method: 'POST' }) } finally { setToken(null); localStorage.removeItem(ME_KEY); setMe(null) } }
   // `can` only shows or hides UI; the server enforces every permission.
   const can = (a: string) => !!me?.allowed_actions.includes(a)
   return <SessionCtx.Provider value={{ me, loading, can, login, logout, refresh }}>{children}</SessionCtx.Provider>
