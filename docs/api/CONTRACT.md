@@ -156,3 +156,26 @@ dynamic client registration) where the authorize page is the app's own username/
 Only admin roles may authorize. Tools call the same application services as the routes above with
 `Actor(via="mcp")`. Anything Claude writes is a draft (questionnaire drafts) or reviewable
 (impressions).
+
+Endpoints (served at the site root, not under `/v1`; OAuth errors use RFC 6749
+`{"error","error_description"}` instead of the app error structure, because OAuth clients expect it):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /.well-known/oauth-protected-resource[/mcp] | RFC 9728: `{resource:"<base>/mcp",authorization_servers:["<base>"],scopes_supported:["fieldsurvey"]}` |
+| GET | /.well-known/oauth-authorization-server | RFC 8414 metadata (S256 only, grants `authorization_code`, `refresh_token`) |
+| POST | /oauth/register | RFC 7591 JSON `{redirect_uris,client_name?,token_endpoint_auth_method?:"none"|"client_secret_post"|"client_secret_basic"}` → 201 `{client_id,client_secret?,...}`. Redirect URIs: https, or http on localhost only |
+| GET | /oauth/authorize | `response_type=code&client_id&redirect_uri&code_challenge&code_challenge_method=S256&state&scope?&resource?` → HTML sign-in form. Unknown client or unregistered redirect_uri → 400 page (never redirected) |
+| POST | /oauth/authorize | form with the same fields plus `username,password` → 302 to `redirect_uri?code&state&iss`; wrong password, locked account, surveyor account or temporary password → form again with 401 |
+| POST | /oauth/token | form. `authorization_code` (`code,redirect_uri,client_id,code_verifier`) or `refresh_token` (rotating). → `{access_token,token_type:"Bearer",expires_in,refresh_token,scope}`. Codes: single use, 5 min; a replayed code revokes its refresh tokens |
+| POST | /oauth/revoke | RFC 7009 form `{token,client_id}` → 200 |
+| POST/GET/DELETE | /mcp | MCP streamable HTTP (stateless, JSON responses). 401 with `WWW-Authenticate: Bearer resource_metadata=...` without a valid connector token |
+
+Access tokens are app sessions with `client="mcp"` (1 hour, `FS_MCP_ACCESS_TOKEN_TTL_SECONDS`);
+refresh tokens last 30 days (`FS_MCP_REFRESH_TOKEN_TTL_DAYS`). Web session tokens are not accepted
+at `/mcp`. Deactivating or deleting a user stops their connector on the next call and refresh.
+The issuer and resource URLs come from `FS_PUBLIC_BASE_URL`, which must be the public https address.
+
+Tools: `whoami`, `list_users`, `get_user` (more tools are added as the other modules land; each
+calls the same service as the matching route above).
+
