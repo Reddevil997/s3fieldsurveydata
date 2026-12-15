@@ -16,6 +16,7 @@ from app.modules.locations import domain as loc
 from app.modules.locations.repository import LocationRepository, geo
 from app.modules.locations.service import derived_client_id
 from app.modules.questionnaires.domain import validate_answers
+from app.modules.questionnaires.service import QuestionnaireService
 from app.modules.surveys import domain
 from app.modules.surveys.repository import SurveyRepository
 from app.modules.sync.repository import SyncRepository
@@ -119,8 +120,7 @@ class SurveyService:
                 point=geo(point.lat, point.lng), accuracy_m=location.get("accuracy_m"), source="survey",
                 mocked=bool(location.get("mocked"))))
         if not version.frozen:
-            # The questionnaires module owns the rule; freezing is a flag on the shared model.
-            version.frozen = True
+            QuestionnaireService(self.s, self.cfg).mark_frozen(version.id)
         audit.record(self.s, actor, "survey.submit", "survey", survey.id, project_id=project.id,
                      flags=flags)
         self.s.flush()
