@@ -28,7 +28,7 @@ services:
 
   worker:
     build: ./backend
-    command: ["procrastinate", "--app=app.jobs.app.app", "worker"]
+    command: ["python", "-m", "procrastinate", "--app=app.jobs.app.app", "worker"]
     env_file: .env
     environment:
       FS_DATABASE_URL: postgresql+psycopg://fieldsurvey:${POSTGRES_PASSWORD}@db:5432/fieldsurvey
