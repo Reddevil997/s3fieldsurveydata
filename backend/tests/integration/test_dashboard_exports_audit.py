@@ -13,7 +13,7 @@ def test_dashboard_counts(client, db, make_user):
     f = setup_field(db, make_user)
     h = auth(f["sv_tok"])
     client.post("/v1/workdays/check-in", headers=h, json={
-        "client_id": str(uuid.uuid4()), "at": now_iso(-5), "location": {"lat": 17.4, "lng": 78.5}})
+        "client_id": str(uuid.uuid4()), "at": now_iso(-5), "location": {"lat": 17.4375, "lng": 78.4482}})
     client.post("/v1/surveys", headers=h, json=survey_body(f))
     client.post("/v1/surveys", headers=h, json=survey_body(f, location=None))
     client.post("/v1/surveys", headers=h, json=survey_body(f, answers={}))  # rejected
@@ -37,13 +37,11 @@ def test_export_csv_and_xlsx(client, db, make_user):
     out = r.json()
     assert out["rows"] == 2 and out["filename"].endswith(".csv")
     stored = db.get(StoredFile, uuid.UUID(out["file_id"]))
-    data = FilesService(db, get_settings()).store.get(stored.storage_key) if hasattr(
-        FilesService(db, get_settings()).store, "get") else None
-    if data is not None:
-        rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
-        header = rows[0]
-        assert header[-5:] == ["respondent.age", "respondent.area", "uses_product", "how_often", "comment"]
-        assert "'=HYPERLINK(1)" in rows[1] + rows[2]
+    data = FilesService(db, get_settings()).store.read(stored.storage_key)
+    rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
+    assert rows[0][-5:] == ["respondent.age", "respondent.area", "uses_product", "how_often", "comment"]
+    assert "'=HYPERLINK(1)" in rows[1] + rows[2]
+    assert len(rows) == 3
     url = client.get(f"/v1/files/{out['file_id']}/url", headers=auth(f["admin_tok"]))
     assert url.status_code == 200
 
