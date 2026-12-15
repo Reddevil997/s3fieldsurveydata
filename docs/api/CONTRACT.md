@@ -110,27 +110,40 @@ Rules (implemented in `app/modules/questionnaires`):
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | /surveys | idempotent. `{client_id,project_id,questionnaire_version_id,respondent:{profile:{}},answers:{question_key:value},started_at,submitted_at,language,location?:{lat,lng,accuracy_m}}` → `{id,client_id,respondent_code,flags,submitted_at}` |
+| POST | /surveys | idempotent. `{client_id,project_id,questionnaire_version_id,respondent:{profile:{}},answers:{question_key:value},started_at,submitted_at,language,location?:{lat,lng,accuracy_m,mocked?}}` → `{id,client_id,respondent_code,flags,submitted_at}` |
 | GET | /surveys | `?project_id=&surveyor_id=&from=&to=` page of SurveySummary |
-| GET | /surveys/{id} | `{...summary, answers, questionnaire_version_id, location, insights_count, recordings:[...]}` |
+| GET | /surveys/{id} | `{...summary, answers, questionnaire_version_id, respondent_profile, started_at, insights_count, recordings:[{id,file_id,duration_seconds,transcript:{status,language,segments,text}|null}]}` |
 | DELETE | /surveys/{id} | superroot/admin only (soft) |
 | GET | /sync/receipts | `?status=rejected` the caller's receipts `{client_id,item_type,status,server_id,error,created_at}` |
-| POST | /sync/status | `{client_ids:[uuid]}` → `[{client_id,status,server_id,error}]` |
+| POST | /sync/status | `{client_ids:[uuid]}` (max 500) → `[{client_id,status:"accepted"|"rejected"|"unknown",server_id,error}]` |
 
 SurveySummary: `{id,client_id,project_id,surveyor:{id,full_name},respondent_code,submitted_at,language,location,flags}`.
 The server re-validates answers against the definition (required questions, types, options, branching).
+
+Survey rules (owned by `surveys/domain.py`):
+- Only surveyors submit; they must have an active assignment covering the local day of `started_at`;
+  the project must be `active`; the version must belong to the project and be the currently
+  `approved` one (draft/pending/retired → 409). Submitting freezes the version.
+- `respondent.profile` keys must be among the project's `respondent_fields`; values are scalars.
+- `language` must be in the definition's `languages` and in `/v1/config` languages.
+- `flags`: `no_location` (no position), `mock_location` (position marked `mocked`, or any trail
+  point within ±30 min was mocked), `far_from_trail` (more than `trail_distance_flag_meters` from
+  every trail point within ±30 min; not raised when there are no trail points in that window).
+- Rejected submissions are stored as rejected receipts; resending the same `client_id` after
+  fixing the problem retries it. A `client_id` used by another user or item type → 409.
+- `GET /surveys`: admins see all; surveyors only their own. `from`/`to` are local dates.
 
 ## Locations and work days (workstream: surveys-locations)
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | /workdays/check-in | idempotent `{client_id,at,location:{lat,lng,accuracy_m}}` → WorkDay |
-| POST | /workdays/check-out | idempotent `{client_id,at,location?}` |
+| POST | /workdays/check-in | idempotent `{client_id,at,location:{lat,lng,accuracy_m}}` → WorkDay. Surveyors only. Checking in again on the same local day re-opens that day; older open days are auto-closed |
+| POST | /workdays/check-out | idempotent `{client_id,at,location?}` → WorkDay; 409 when no day is open |
 | GET | /workdays/current | surveyor's open work day or 404 |
-| POST | /locations/batch | `{points:[{client_id,recorded_at,lat,lng,accuracy_m,source,mocked?}]}` → `{accepted:[client_id],duplicates:[client_id],rejected:[{client_id,error}]}` |
-| GET | /locations/live | admins: `[{surveyor:{id,full_name},lat,lng,recorded_at,accuracy_m,online:bool,checked_in:bool}]` (online = point in last 2 × refresh interval) |
+| POST | /locations/batch | `{points:[{client_id,recorded_at,lat,lng,accuracy_m,source,mocked?}]}` (max 500; `source`: periodic|survey|check_in|check_out) → `{accepted:[client_id],duplicates:[client_id],rejected:[{client_id,error}]}`. Points are rejected for bad coordinates, more than 10 min in the future or older than 30 days |
+| GET | /locations/live | admins: `[{surveyor:{id,full_name},lat,lng,recorded_at,accuracy_m,online:bool,checked_in:bool}]` (latest point of each active surveyor in the last 24 h; online = point received in last 2 × refresh interval) |
 | GET | /locations/history | `?surveyor_id=&date=YYYY-MM-DD` → `{points:[{lat,lng,recorded_at,source}],surveys:[{id,lat,lng,submitted_at,project_id}],work_day}`; surveyors only themselves |
-| GET | /locations/coverage | `?project_id=&surveyor_id=&from=&to=` → GeoJSON FeatureCollection of survey pins and trail lines |
+| GET | /locations/coverage | `?project_id=&surveyor_id=&from=&to=` (local dates, default last 7 days, max 31) → GeoJSON FeatureCollection: trail features (`properties.kind="trail"`, one LineString per surveyor per day) and survey pins (`kind="survey"`, with `survey_id`, `project_id`, `flags`) |
 
 WorkDay: `{id,day,checked_in_at,check_in_location,checked_out_at,auto_closed}`.
 
@@ -179,9 +192,9 @@ InsightEntry: `{id,client_id,survey_id,author:{id,full_name,role},parent_id,kind
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | /dashboard | admins: `{surveys_today,surveys_total,active_projects,checked_in_now,unsynced_rejections,by_project:[...]}` |
-| POST | /exports | `{project_id,from?,to?,format:"xlsx"|"csv"}` → `{file_id}` (synchronous) |
-| GET | /audit | superroot only, page of audit entries |
+| GET | /dashboard | admins: `{surveys_today,surveys_total,flagged_today,active_projects,checked_in_now,unsynced_rejections,by_project:[{project_id,name,status,target_count,surveys_total,surveys_today}]}` (unsynced_rejections = rejected receipts in the last 7 days; by_project lists draft and active projects) |
+| POST | /exports | `{project_id,from?,to?,format:"xlsx"|"csv"}` → `{file_id,filename,rows}` (synchronous; download via `/files/{file_id}/url`). One row per survey: survey/surveyor/time/location/flags columns, `respondent.<field>` columns, then one column per question key; text starting with = + - @ is prefixed with `'` |
+| GET | /audit | superroot only. `?actor_id=&action=(prefix)&target_type=&target_id=` page of `{id,actor:{id,full_name}|null,action,target_type,target_id,via,data,created_at}` |
 
 ## Claude connector (workstream: mcp-connector)
 
