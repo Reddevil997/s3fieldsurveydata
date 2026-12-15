@@ -2,7 +2,7 @@
 
 from mcp.server.mcpserver import MCPServer
 
-from app.mcp.tools import documents, identity, locations, projects, questionnaires, surveys
+from app.mcp.tools import documents, identity, insights, locations, projects, questionnaires, surveys
 
 
 def register_all(server: MCPServer) -> None:
@@ -12,3 +12,4 @@ def register_all(server: MCPServer) -> None:
     questionnaires.register(server)
     surveys.register(server)
     locations.register(server)
+    insights.register(server)

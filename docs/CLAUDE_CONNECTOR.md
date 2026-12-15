@@ -33,6 +33,6 @@ chats they already have. No Anthropic API key is stored on the server.
 
 ## Tools
 
-Read: `whoami`, `list_users`, `get_user`, plus project, survey, insight, transcript, location and
-document tools as listed in `docs/api/CONTRACT.md`. Write: questionnaire drafts (still need
+Read: `whoami`, users, projects, documents (`read_document_text`), surveys with answers, Field Insights,
+recordings and transcripts, dashboard, live positions and coverage (full list in `docs/api/CONTRACT.md`). Write: questionnaire drafts (still need
 approval in the app) and impressions (marked as from Claude until an admin reviews them).

@@ -47,3 +47,29 @@ def test_claude_reviews_fieldwork(mcp_client, db, make_user):
     hist = data_of(call_tool(mcp_client, tok, "get_location_history",
                              {"surveyor_id": str(f["sv"].id), "day": day["day"]}))
     assert len(hist["points"]) == day["trail_points"] and hist["surveys"][0]["id"] == sid
+
+
+def test_claude_reads_insights_and_saves_impression(mcp_client, db, make_user):
+    f = setup_field(db, make_user)
+    sv = auth(f["sv_tok"])
+    sid = mcp_client.post("/v1/surveys", headers=sv, json=survey_body(f)).json()["id"]
+    r = mcp_client.post(f"/v1/surveys/{sid}/insights", headers=sv, json={
+        "client_id": str(uuid.uuid4()), "kind": "note", "text": "Owner wants credit, not UPI.", "attachments": []})
+    assert r.status_code in (200, 201), r.text
+
+    tok = tokens_for(mcp_client, f["admin"].username)["access_token"]
+    insights = data_of(call_tool(mcp_client, tok, "get_field_insights", {"survey_id": sid}))["items"]
+    assert insights[0]["text"] == "Owner wants credit, not UPI."
+    assert data_of(call_tool(mcp_client, tok, "list_recordings", {"survey_id": sid}))["items"] == []
+
+    imp = data_of(call_tool(mcp_client, tok, "save_impression", {
+        "project_id": str(f["project"].id), "survey_id": sid, "scope": "survey",
+        "summary": "Interested in short-term credit; UPI already common.",
+        "structured": {"interest": "high", "needs": ["credit"]}}))
+    assert imp["via"] == "mcp" and imp["reviewed_at"] is None
+    listed = data_of(call_tool(mcp_client, tok, "list_impressions", {"project_id": str(f["project"].id)}))
+    assert [i["id"] for i in listed["items"]] == [imp["id"]]
+
+    bad = call_tool(mcp_client, tok, "save_impression", {"project_id": str(f["project"].id), "scope": "survey",
+                                                         "summary": "no survey id"})
+    assert bad["isError"]
