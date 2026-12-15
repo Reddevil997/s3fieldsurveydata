@@ -245,3 +245,10 @@ Tools (each calls the same service as the matching route above, so permissions a
   `get_questionnaire`, `get_questionnaire_version`, `create_questionnaire_draft`,
   `add_questionnaire_version_draft`, `edit_questionnaire_draft` (drafts only, `source="claude"`;
   no submit/approve/delete tools).
+- Fieldwork: `list_surveys`, `get_survey` (answers, respondent profile, recordings with transcripts),
+  `get_dashboard`, `get_live_positions` (`{items}`), `get_location_history`,
+  `get_location_coverage_summary` (`{days:[{surveyor_id,surveyor_name,day,trail_points,distance_km,
+  surveys,flagged_surveys,bbox}],totals}`; condensed from `/locations/coverage`).
+- Insights and impressions: `get_field_insights` (`{items}`), `list_recordings` (`{items}`),
+  `get_transcript`, `list_impressions`, `save_impression` (`{project_id,scope,summary,survey_id?,structured?}`;
+  stored with `via="mcp"`, unreviewed until an admin reviews it).
