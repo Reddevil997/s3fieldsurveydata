@@ -1,0 +1,34 @@
+[project]
+name = "fieldsurvey"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+  "fastapi>=0.168,<0.169",
+  "uvicorn[standard]>=0.57",
+  "pydantic>=2.14",
+  "pydantic-settings>=2.6",
+  "sqlalchemy>=2.1,<2.2",
+  "geoalchemy2>=0.21",
+  "psycopg[binary]>=3.3",
+  "alembic>=1.20",
+  "argon2-cffi>=23.1",
+  "python-multipart>=0.0.20",
+  "procrastinate>=3.12",
+  "boto3>=1.35",
+  "openpyxl>=3.1",
+  "mcp>=2.3",
+]
+
+[dependency-groups]
+dev = ["pytest>=9", "httpx>=0.28", "ruff>=0.8", "mypy>=1.13", "schemathesis>=3.39"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # formatter owns line length; long SQL/schema lines are allowed
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

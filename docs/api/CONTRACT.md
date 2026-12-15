@@ -1,0 +1,147 @@
+# API contract v1
+
+This is the agreed contract between the backend, the web app and the Claude connector. Backend
+workstreams implement it exactly; the web app consumes it. Any change must be made here in the
+same pull request and called out at the top of the PR description. The generated
+`docs/api/openapi.json` (from FastAPI) is the machine-checked version.
+
+## Conventions
+
+- Base path `/v1`. JSON only, except file chunk uploads (`application/octet-stream`).
+- Auth: `Authorization: Bearer <token>` from `POST /v1/auth/login`.
+- Errors: `{"error": {"code", "message", "details": [{"field", "issue"}], "request_id"}}` with
+  codes `bad_request`, `validation_failed` (422), `unauthenticated` (401), `forbidden` (403),
+  `not_found` (404), `conflict` (409), `locked` (423).
+- Lists: `?cursor=&limit=` (default 50, max 200) → `{"items": [...], "next_cursor": str|null}`.
+- IDs are UUIDs; times are ISO 8601 with timezone; points are `{"lat": float, "lng": float}`.
+- **Idempotency:** every write a surveyor can make offline carries `client_id` (UUID made on the
+  device). Repeating the same request returns `200` with the same body as the first success
+  (`201`). A rejected item is recorded and `GET /v1/sync/receipts` shows the reason.
+- Permissions are enforced server-side. `GET /v1/auth/me` returns `allowed_actions` so the UI can
+  hide what the user cannot do.
+
+## Identity (done in foundation)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | /auth/login | `{username,password}` → `{token,expires_at,user,allowed_actions}` |
+| POST | /auth/logout | 204 |
+| GET | /auth/me | `{user,allowed_actions}` |
+| POST | /auth/change-password | `{current_password,new_password}` |
+| GET | /users | `?role=&status=&q=` page of User |
+| POST | /users | `{username,full_name,phone?,role,password,preferred_language}` |
+| GET/PATCH/DELETE | /users/{id} | PATCH `{full_name?,phone?,preferred_language?}`; DELETE is soft |
+| POST | /users/{id}/deactivate, /users/{id}/activate, /users/{id}/reset-password | |
+| GET | /config | business configuration for clients (intervals, limits, languages) |
+| GET | /health | |
+
+User: `{id,username,full_name,phone,role,status,must_change_password,preferred_language,created_at}`.
+
+## Projects and assignments (workstream: projects-questionnaires)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /projects | admins: all; surveyors: only assigned and active. `?status=&q=` |
+| POST | /projects | `{name,brief,target_audience,goals,target_count,respondent_fields:[str]}` |
+| GET/PATCH | /projects/{id} | PATCH also `status: draft|active|closed` |
+| DELETE | /projects/{id} | superroot/admin only (soft) |
+| GET | /projects/{id}/stats | `{surveys_total,surveys_today,target_count,by_surveyor:[{surveyor_id,full_name,count}]}` |
+| GET | /projects/{id}/assignments | list `{id,surveyor:{id,full_name,username},starts_on,ends_on,active}` |
+| POST | /projects/{id}/assignments | `{surveyor_ids:[uuid],starts_on?,ends_on?}` (adds; existing ignored) |
+| DELETE | /projects/{id}/assignments/{surveyor_id} | |
+| GET | /surveyors/{id}/projects | projects assigned to a surveyor |
+| GET | /projects/{id}/documents | `{id,title,tags,file:{id,filename,content_type,size_bytes},created_at}` |
+| POST | /projects/{id}/documents | `{title,tags:[str],file_id}` (file uploaded via /uploads) |
+| PATCH/DELETE | /documents/{id} | PATCH `{title?,tags?}` |
+
+## Questionnaires (workstream: projects-questionnaires)
+
+Definition format: see `questionnaire-definition.md`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /projects/{id}/questionnaires | each with `latest_version` and `approved_version` summaries |
+| POST | /projects/{id}/questionnaires | `{title,definition,source?:"manual"|"claude",notes?}` → creates v1 draft |
+| GET | /questionnaires/{id} | with all versions |
+| POST | /questionnaires/{id}/versions | `{definition,notes?,source?}` new draft version |
+| PUT | /questionnaire-versions/{id} | edit a draft only: `{definition,notes?}` |
+| POST | /questionnaire-versions/{id}/submit | draft → pending_approval |
+| POST | /questionnaire-versions/{id}/approve | → approved; previous approved version of the same questionnaire → retired |
+| POST | /questionnaire-versions/{id}/reject | `{reason}` → draft |
+| GET | /questionnaire-versions/{id} | `{id,questionnaire_id,version,definition,status,source,notes,approved_by,approved_at,frozen}` |
+| GET | /projects/{id}/active-questionnaire | surveyor view: the approved version (404 if none) |
+| POST | /questionnaires/validate | `{definition}` → `{valid,errors:[{path,issue}]}` |
+
+## Surveys (workstream: surveys-locations)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | /surveys | idempotent. `{client_id,project_id,questionnaire_version_id,respondent:{profile:{}},answers:{question_key:value},started_at,submitted_at,language,location?:{lat,lng,accuracy_m}}` → `{id,client_id,respondent_code,flags,submitted_at}` |
+| GET | /surveys | `?project_id=&surveyor_id=&from=&to=` page of SurveySummary |
+| GET | /surveys/{id} | `{...summary, answers, questionnaire_version_id, location, insights_count, recordings:[...]}` |
+| DELETE | /surveys/{id} | superroot/admin only (soft) |
+| GET | /sync/receipts | `?status=rejected` the caller's receipts `{client_id,item_type,status,server_id,error,created_at}` |
+| POST | /sync/status | `{client_ids:[uuid]}` → `[{client_id,status,server_id,error}]` |
+
+SurveySummary: `{id,client_id,project_id,surveyor:{id,full_name},respondent_code,submitted_at,language,location,flags}`.
+The server re-validates answers against the definition (required questions, types, options, branching).
+
+## Locations and work days (workstream: surveys-locations)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | /workdays/check-in | idempotent `{client_id,at,location:{lat,lng,accuracy_m}}` → WorkDay |
+| POST | /workdays/check-out | idempotent `{client_id,at,location?}` |
+| GET | /workdays/current | surveyor's open work day or 404 |
+| POST | /locations/batch | `{points:[{client_id,recorded_at,lat,lng,accuracy_m,source,mocked?}]}` → `{accepted:[client_id],duplicates:[client_id],rejected:[{client_id,error}]}` |
+| GET | /locations/live | admins: `[{surveyor:{id,full_name},lat,lng,recorded_at,accuracy_m,online:bool,checked_in:bool}]` (online = point in last 2 × refresh interval) |
+| GET | /locations/history | `?surveyor_id=&date=YYYY-MM-DD` → `{points:[{lat,lng,recorded_at,source}],surveys:[{id,lat,lng,submitted_at,project_id}],work_day}`; surveyors only themselves |
+| GET | /locations/coverage | `?project_id=&surveyor_id=&from=&to=` → GeoJSON FeatureCollection of survey pins and trail lines |
+
+WorkDay: `{id,day,checked_in_at,check_in_location,checked_out_at,auto_closed}`.
+
+## Field Insights and files (workstream: insights-files)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | /uploads | idempotent start `{client_id,filename,content_type,total_bytes,purpose:"recording"|"attachment"|"voice_note"|"document"}` → `{upload_id,received_bytes,chunk_bytes}` |
+| PUT | /uploads/{upload_id}?offset=N | body = raw bytes; → `{received_bytes}`; wrong offset → 409 with current `received_bytes` |
+| POST | /uploads/{upload_id}/complete | → `{file_id}` |
+| GET | /files/{file_id}/url | → `{url,expires_at}` short-lived download link (permission-checked) |
+| GET | /surveys/{id}/insights | entries with attachments, threaded by `parent_id` |
+| POST | /surveys/{id}/insights | idempotent `{client_id,kind:"note"|"voice"|"chat",text?,audio_file_id?,parent_id?,attachments:[{client_id,file_id,caption?}]}` |
+| PATCH | /insights/{id} | `{text}` (author only; keeps a revision) |
+| DELETE | /insights/{id} | author or admin (soft) |
+| GET | /insights/{id}/revisions | |
+| POST | /insights/{id}/attachments | idempotent `{client_id,file_id,caption?}` |
+| DELETE | /attachments/{id} | |
+
+InsightEntry: `{id,client_id,survey_id,author:{id,full_name,role},parent_id,kind,text,audio_file_id,transcript_status,revision,attachments:[{id,file_id,filename,content_type,caption}],created_at,updated_at}`.
+
+## Recordings, transcripts, impressions (workstream: recordings-impressions)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | /surveys/{id}/recordings | idempotent `{client_id,file_id,duration_seconds?,started_at?}` → Recording; queues transcription |
+| GET | /surveys/{id}/recordings | `[{id,file_id,duration_seconds,transcript:{status,language,segments,text}}]` |
+| GET | /transcripts/{id} | |
+| POST | /transcripts/{id}/retry | admins |
+| GET | /impressions | `?project_id=&survey_id=&reviewed=` |
+| POST | /impressions | `{project_id,survey_id?,scope,summary,structured?}` admins (the connector uses this) |
+| POST | /impressions/{id}/review | marks reviewed by caller |
+
+## Dashboard and exports (workstream: surveys-locations)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /dashboard | admins: `{surveys_today,surveys_total,active_projects,checked_in_now,unsynced_rejections,by_project:[...]}` |
+| POST | /exports | `{project_id,from?,to?,format:"xlsx"|"csv"}` → `{file_id}` (synchronous) |
+| GET | /audit | superroot only, page of audit entries |
+
+## Claude connector (workstream: mcp-connector)
+
+Remote MCP server mounted at `/mcp` (streamable HTTP) with OAuth 2.1 (authorization code + PKCE,
+dynamic client registration) where the authorize page is the app's own username/password login.
+Only admin roles may authorize. Tools call the same application services as the routes above with
+`Actor(via="mcp")`. Anything Claude writes is a draft (questionnaire drafts) or reviewable
+(impressions).
