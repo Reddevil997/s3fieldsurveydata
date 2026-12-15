@@ -6,13 +6,14 @@ import type { FeatureCollection } from 'geojson'
 import { Link } from 'react-router-dom'
 import { api, type Page } from '../../lib/api'
 import { useAT } from '../../i18n/admin'
-import { dayEnd, dayStart, fmtTime, qs, useGet } from '../../components/admin/hooks'
+import { fmtTime, qs, useGet } from '../../components/admin/hooks'
 import { Badge, ErrorBox } from '../../components/admin/ui'
 import type { ClientConfig, History, LivePosition, Project, User } from '../../components/admin/types'
 
 // Initial view before any data arrives (Hyderabad); the map then fits to the data shown.
 const START: [number, number] = [17.385, 78.4867]
-const today = () => new Date().toLocaleDateString('en-CA')
+// Days are the business day in the server's configured time zone.
+const today = (timeZone?: string) => new Date().toLocaleDateString('en-CA', timeZone ? { timeZone } : {})
 
 function FitTo({ points }: { points: [number, number][] }) {
   const map = useMap()
@@ -101,7 +102,9 @@ function HistoryView() {
   const t = useAT()
   const surveyors = useGet<Page<User>>('/users?role=surveyor&limit=200')
   const [surveyor, setSurveyor] = useState('')
-  const [date, setDate] = useState(today())
+  const config = useGet<ClientConfig>('/config')
+  const [picked, setDate] = useState('')
+  const date = picked || today(config.data?.timezone)
   const h = useGet<History>(surveyor ? `/locations/history${qs({ surveyor_id: surveyor, date })}` : null)
   const trail = useMemo(() => (h.data?.points ?? []).map((p) => [p.lat, p.lng] as [number, number]), [h.data])
   const fit = useMemo(() => [...trail, ...(h.data?.surveys ?? []).map((s) => [s.lat, s.lng] as [number, number])], [trail, h.data])
@@ -138,7 +141,7 @@ function Coverage() {
   const surveyors = useGet<Page<User>>('/users?role=surveyor&limit=200')
   const [f, setF] = useState({ project_id: '', surveyor_id: '', from: '', to: '' })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  const c = useGet<FeatureCollection>(`/locations/coverage${qs({ project_id: f.project_id, surveyor_id: f.surveyor_id, from: dayStart(f.from), to: dayEnd(f.to) })}`)
+  const c = useGet<FeatureCollection>(`/locations/coverage${qs({ project_id: f.project_id, surveyor_id: f.surveyor_id, from: f.from, to: f.to })}`)
   const fit = useMemo(() => {
     const out: [number, number][] = []
     const walk = (x: unknown): void => {
@@ -164,9 +167,12 @@ function Coverage() {
             pointToLayer={(_, latlng) => L.circleMarker(latlng, { radius: 6, color: '#7a1f1f', fillColor: '#d9534f', fillOpacity: 0.9 })}
             onEachFeature={(feat, layer) => {
               const p = feat.properties ?? {}
-              const name = p.full_name ?? p.surveyor_name ?? ''
-              const when = p.submitted_at ? fmtTime(p.submitted_at) : ''
-              if (name || when) layer.bindPopup(`${String(name).replace(/[<>&]/g, '')}<br/>${when}`)
+              const esc = (v: unknown) => String(v ?? '').replace(/[<>&"]/g, '')
+              const name = esc(p.full_name ?? p.surveyor_name ?? p.surveyor?.full_name)
+              if (p.kind === 'survey' && p.survey_id) {
+                const flags = Array.isArray(p.flags) && p.flags.length ? `<br/>${esc(p.flags.join(', '))}` : ''
+                layer.bindPopup(`<a href="/admin/surveys/${esc(p.survey_id)}">${t('open')}</a> ${name}<br/>${p.submitted_at ? fmtTime(p.submitted_at) : ''}${flags}`)
+              } else if (name || p.day) layer.bindPopup(`${name} ${esc(p.day)}`)
             }} />
         )}
       </BaseMap>

@@ -6,16 +6,19 @@ import type { AuditEntry } from '../../components/admin/types'
 
 export default function Audit() {
   const t = useAT()
-  const [actor, setActor] = useState(''); const [applied, setApplied] = useState('')
-  const list = usePaged<AuditEntry>(`/audit${qs({ actor_id: applied })}`)
+  const [f, setF] = useState({ actor_id: '', action: '', target_type: '' })
+  const [applied, setApplied] = useState(f)
+  const list = usePaged<AuditEntry>(`/audit${qs(applied)}`)
   return (
     <>
       <div className="row">
         <h2 style={{ margin: 0 }}>{t('audit')}</h2>
         <button className="secondary small" onClick={list.reload}>{t('refresh')}</button>
       </div>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); setApplied(actor.trim()) }}>
-        <label>{t('actor')} ID<input value={actor} onChange={(e) => setActor(e.target.value)} /></label>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); setApplied({ actor_id: f.actor_id.trim(), action: f.action.trim(), target_type: f.target_type.trim() }) }}>
+        <label>{t('action')}<input value={f.action} placeholder="user." onChange={(e) => setF({ ...f, action: e.target.value })} /></label>
+        <label>{t('target')}<input value={f.target_type} placeholder="user" onChange={(e) => setF({ ...f, target_type: e.target.value })} /></label>
+        <label>{t('actor')} ID<input value={f.actor_id} onChange={(e) => setF({ ...f, actor_id: e.target.value })} /></label>
         <button type="submit">{t('search')}</button>
       </form>
       <ErrorBox error={list.error} />

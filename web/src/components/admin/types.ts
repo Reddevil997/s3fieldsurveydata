@@ -47,7 +47,7 @@ export type Transcript = { id?: string; status: string; provider?: string | null
 export type Recording = { id: string; file_id: string; duration_seconds: number | null; transcript: Transcript | null }
 export type SurveyDetail = SurveySummary & {
   answers: Record<string, unknown>; questionnaire_version_id: string; insights_count: number; recordings: Recording[]
-  respondent?: { profile?: Record<string, unknown> }
+  respondent_profile?: Record<string, unknown> | null; started_at?: string
 }
 export type InsightEntry = {
   id: string; client_id: string; survey_id: string; author: { id: string; full_name: string; role: Role }; parent_id: string | null
@@ -65,5 +65,5 @@ export type Revision = { revision: number; text: string | null; edited_by?: { id
 export type LivePosition = { surveyor: { id: string; full_name: string }; lat: number; lng: number; recorded_at: string; accuracy_m: number | null; online: boolean; checked_in: boolean }
 export type WorkDay = { id: string; day: string; checked_in_at: string; check_in_location: Point | null; checked_out_at: string | null; auto_closed: boolean }
 export type History = { points: { lat: number; lng: number; recorded_at: string; source: string }[]; surveys: { id: string; lat: number; lng: number; submitted_at: string; project_id: string }[]; work_day: WorkDay | null }
-export type Dashboard = { surveys_today: number; surveys_total: number; active_projects: number; checked_in_now: number; unsynced_rejections: number; by_project: Record<string, unknown>[] }
+export type Dashboard = { surveys_today: number; surveys_total: number; flagged_today?: number; active_projects: number; checked_in_now: number; unsynced_rejections: number; by_project: Record<string, unknown>[] }
 export type AuditEntry = { id: string; actor_id: string | null; actor?: { id: string; full_name: string } | null; action: string; target_type: string; target_id: string | null; via: string; data: Record<string, unknown>; created_at: string }

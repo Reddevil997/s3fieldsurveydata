@@ -116,6 +116,3 @@ export const asItems = <T,>(x: T[] | { items: T[] } | null | undefined): T[] => 
 
 export const newClientId = () => crypto.randomUUID()
 
-/** Local-day bounds as ISO times; `to` is inclusive for the user, so send the end of that day. */
-export const dayStart = (d: string) => (d ? new Date(`${d}T00:00:00`).toISOString() : '')
-export const dayEnd = (d: string) => (d ? new Date(`${d}T23:59:59.999`).toISOString() : '')

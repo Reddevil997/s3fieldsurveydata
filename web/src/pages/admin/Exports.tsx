@@ -18,10 +18,10 @@ export default function Exports() {
       <form className="card" onSubmit={async (e) => {
         e.preventDefault()
         const body = { project_id: f.project_id, format: f.format, from: f.from || null, to: f.to || null }
-        const r = await act.run(() => api<{ file_id: string }>('/exports', { method: 'POST', json: body }))
+        const r = await act.run(() => api<{ file_id: string; filename?: string; rows?: number }>('/exports', { method: 'POST', json: body }))
         if (r) {
           const name = projects.data?.items.find((p) => p.id === f.project_id)?.name ?? f.project_id
-          setDone((d) => [{ file_id: r.value.file_id, name: `${name} · ${f.format}${f.from || f.to ? ` · ${f.from}–${f.to}` : ''}` }, ...d])
+          setDone((d) => [{ file_id: r.value.file_id, name: `${r.value.filename ?? `${name} · ${f.format}`}${r.value.rows !== undefined ? ` · ${r.value.rows} ${t('rows')}` : ''}` }, ...d])
         }
       }}>
         <div className="row">

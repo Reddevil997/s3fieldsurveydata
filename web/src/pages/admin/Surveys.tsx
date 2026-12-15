@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { type Page } from '../../lib/api'
 import { useAT } from '../../i18n/admin'
-import { dayEnd, dayStart, fmtTime, qs, useGet, usePaged } from '../../components/admin/hooks'
+import { fmtTime, qs, useGet, usePaged } from '../../components/admin/hooks'
 import { Badge, Empty, ErrorBox, Loading, MoreButton } from '../../components/admin/ui'
 import type { Project, SurveySummary, User } from '../../components/admin/types'
 
@@ -11,7 +11,7 @@ export default function Surveys() {
   const projects = useGet<Page<Project>>('/projects?limit=200')
   const surveyors = useGet<Page<User>>('/users?role=surveyor&limit=200')
   const [f, setF] = useState({ project_id: '', surveyor_id: '', from: '', to: '' })
-  const list = usePaged<SurveySummary>(`/surveys${qs({ project_id: f.project_id, surveyor_id: f.surveyor_id, from: dayStart(f.from), to: dayEnd(f.to) })}`)
+  const list = usePaged<SurveySummary>(`/surveys${qs({ project_id: f.project_id, surveyor_id: f.surveyor_id, from: f.from, to: f.to })}`)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const projectName = (id: string) => projects.data?.items.find((p) => p.id === id)?.name ?? ''
   return (

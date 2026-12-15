@@ -35,8 +35,8 @@ export default function SurveyDetail() {
               <b>{t('surveyor')}:</b> {s.surveyor.full_name} · <b>{t('submitted')}:</b> {fmtTime(s.submitted_at)} · <b>{t('language')}:</b> {s.language} ·{' '}
               <b>{t('location')}:</b> {s.location ? <a href={`https://www.openstreetmap.org/?mlat=${s.location.lat}&mlon=${s.location.lng}#map=17/${s.location.lat}/${s.location.lng}`} target="_blank" rel="noreferrer">{s.location.lat.toFixed(5)}, {s.location.lng.toFixed(5)}</a> : t('no_location')}
             </p>
-            {s.respondent?.profile && Object.keys(s.respondent.profile).length > 0 && (
-              <table><tbody>{Object.entries(s.respondent.profile).map(([k, v]) => <tr key={k}><th>{k}</th><td>{String(v ?? '')}</td></tr>)}</tbody></table>
+            {s.respondent_profile && Object.keys(s.respondent_profile).length > 0 && (
+              <table><tbody>{Object.entries(s.respondent_profile).map(([k, v]) => <tr key={k}><th>{k}</th><td>{String(v ?? '')}</td></tr>)}</tbody></table>
             )}
           </div>
           <Answers answers={s.answers} version={version.data} lang={s.language as Lang} />
@@ -209,7 +209,7 @@ function Impressions({ surveyId }: { surveyId: string }) {
             <button className="small" disabled={act.busy} onClick={async () => { if (await act.run(() => api(`/impressions/${m.id}/review`, { method: 'POST' }))) list.reload() }}>{t('mark_reviewed')}</button>
           )} <span className="muted">{m.created_by?.full_name}{m.via ? ` · ${m.via}` : ''} · {fmtTime(m.created_at)}</span></div>
           <p style={{ whiteSpace: 'pre-wrap' }}>{m.summary}</p>
-          {m.structured != null && <pre>{JSON.stringify(m.structured, null, 2)}</pre>}
+          {m.structured != null && Object.keys(m.structured as object).length > 0 && <pre>{JSON.stringify(m.structured, null, 2)}</pre>}
         </div>
       ))}
     </div>

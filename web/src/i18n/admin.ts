@@ -40,6 +40,7 @@ const en = {
   points: 'Trail points', format: 'Format', export: 'Create export', download: 'Download',
   actor: 'Actor', action: 'Action', target: 'Target', via: 'Via', time: 'Time', details: 'Details',
   choose: 'Choose…', deleted_entry: 'This entry was deleted.', admins_reply_only: 'Admins can reply to the surveyor\'s entries.',
+  flagged_today: 'Flagged today', rows: 'rows',
   review_queue: 'Impressions to review', survey: 'Survey', not_available: 'This part of the server is not available yet.',
 }
 export type AdminKey = keyof typeof en
