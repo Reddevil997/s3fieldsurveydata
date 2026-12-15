@@ -14,7 +14,14 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
     defaults: {run: {working-directory: backend}}
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout does not support SHA-256 repositories, so fetch with plain git.
+      - name: Checkout (SHA-256 repository)
+        working-directory: .
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
       - uses: astral-sh/setup-uv@v5
       - run: uv sync
       - run: uv run ruff check .
@@ -23,7 +30,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults: {run: {working-directory: web}}
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout does not support SHA-256 repositories, so fetch with plain git.
+      - name: Checkout (SHA-256 repository)
+        working-directory: .
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm ci
