@@ -158,13 +158,13 @@ WorkDay: `{id,day,checked_in_at,check_in_location,checked_out_at,auto_closed}`.
 | GET | /files/{file_id} | `{id,filename,content_type,size_bytes,sha256,created_at}` (permission-checked) |
 | GET | /files/{file_id}/url | → `{url,expires_at}` short-lived signed link to `/files/{id}/download` (permission-checked) |
 | GET | /files/{file_id}/download?token=… | no bearer token (usable by `<audio>`/`<img>`); streams the file; supports a single `Range` (206/416) |
-| GET | /surveys/{id}/insights | entries with attachments, threaded by `parent_id` |
-| POST | /surveys/{id}/insights | idempotent `{client_id,kind:"note"|"voice"|"chat",text?,audio_file_id?,parent_id?,attachments:[{client_id,file_id,caption?}]}` |
-| PATCH | /insights/{id} | `{text}` (author only; keeps a revision) |
-| DELETE | /insights/{id} | author or admin (soft) |
-| GET | /insights/{id}/revisions | |
-| POST | /insights/{id}/attachments | idempotent `{client_id,file_id,caption?}` |
-| DELETE | /attachments/{id} | |
+| GET | /surveys/{id}/insights | plain list (not paged), oldest first, threaded by `parent_id`. Survey's surveyor or admins; others 404 |
+| POST | /surveys/{id}/insights | idempotent `{client_id,kind:"note"|"voice"|"chat",text?,audio_file_id?,parent_id?,attachments:[{client_id,file_id,caption?}]}` → InsightEntry (201/200). The survey's surveyor posts entries and replies; admins may only reply (`parent_id` required) |
+| PATCH | /insights/{id} | `{text}` (author only; every edit adds a revision) |
+| DELETE | /insights/{id} | author or admin (soft). A deleted entry with replies stays as a placeholder (`deleted:true`, empty text, no attachments) |
+| GET | /insights/{id}/revisions | `[{revision,text,edited_by:{id,full_name,role},edited_at}]`, revision 1 = original text |
+| POST | /insights/{id}/attachments | idempotent `{client_id,file_id,caption?}` (entry author only) → Attachment |
+| DELETE | /attachments/{id} | entry author or admin |
 
 Upload rules: content types per purpose (recording/voice_note: audio, incl. `video/webm`/`video/mp4`
 from MediaRecorder; document: PDF/Office/text/images; attachment: those plus audio/video). Size
@@ -174,19 +174,31 @@ attachment, voice note, recording); surveyors actively assigned to a project tha
 document. A `file_id` can be linked (insight, attachment, recording) only by its uploader and only if
 it was uploaded with the matching purpose.
 
-InsightEntry: `{id,client_id,survey_id,author:{id,full_name,role},parent_id,kind,text,audio_file_id,transcript_status,revision,attachments:[{id,file_id,filename,content_type,caption}],created_at,updated_at}`.
+InsightEntry: `{id,client_id,survey_id,author:{id,full_name,role},parent_id,kind,text,audio_file_id,transcript_status,transcript:{id,status,language,text}|null,revision,deleted,attachments:[Attachment],created_at,updated_at}`.
+Attachment: `{id,client_id,entry_id,file_id,filename,content_type,size_bytes,caption,created_at}`.
+Rules: note/chat need text unless attachments are given; voice needs `audio_file_id` (uploaded as
+`voice_note`); attachments must be uploaded as `attachment`; max 20 attachments per entry; text ≤ 20000.
+Rejected offline writes (insight, attachment, recording) are recorded as sync receipts; a later
+successful retry with the same `client_id` replaces the rejection.
 
 ## Recordings, transcripts, impressions (workstream: recordings-impressions)
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | /surveys/{id}/recordings | idempotent `{client_id,file_id,duration_seconds?,started_at?}` → Recording; queues transcription |
-| GET | /surveys/{id}/recordings | `[{id,file_id,duration_seconds,transcript:{status,language,segments,text}}]` |
-| GET | /transcripts/{id} | |
-| POST | /transcripts/{id}/retry | admins |
-| GET | /impressions | `?project_id=&survey_id=&reviewed=` |
-| POST | /impressions | `{project_id,survey_id?,scope,summary,structured?}` admins (the connector uses this) |
-| POST | /impressions/{id}/review | marks reviewed by caller |
+| POST | /surveys/{id}/recordings | idempotent `{client_id,file_id,duration_seconds?,started_at?}` → Recording (201/200); survey's surveyor only; file uploaded as `recording`; queues transcription |
+| GET | /surveys/{id}/recordings | `[Recording]` (survey's surveyor or admins) |
+| GET | /transcripts/{id} | Transcript (survey's surveyor or admins) |
+| POST | /transcripts/{id}/retry | admins; re-queues (409 while a transcription is in progress, unless stuck > 30 min) |
+| GET | /impressions | admins; `?project_id=&survey_id=&reviewed=true|false` page of Impression |
+| GET | /impressions/{id} | admins |
+| POST | /impressions | admins `{project_id,survey_id?,scope:"survey"|"project",summary,structured?}`; survey scope needs a survey of that project; project scope must not carry `survey_id`. `via` comes from the caller (`app` or `mcp`) |
+| POST | /impressions/{id}/review | admins; marks reviewed by caller (first review is kept) |
+
+Recording: `{id,client_id,survey_id,file_id,duration_seconds,started_at,created_at,transcript:Transcript}`.
+Transcript: `{id,status:"pending"|"done"|"failed"|"disabled",provider,language,segments:[{speaker,start,end,text}],text,error,source:{type:"recording"|"voice_note",id,survey_id},updated_at}`.
+Impression: `{id,project_id,survey_id,scope,summary,structured,created_by:{id,full_name},via,reviewed_by:{id,full_name}|null,reviewed_at,created_at}`.
+Transcription runs in the worker (Procrastinate periodic task every minute) with the provider in
+`FS_STT_PROVIDER` (`none` → `disabled`, `sarvam`, `google`, `whisper` via `FS_STT_WHISPER_URL`).
 
 ## Dashboard and exports (workstream: surveys-locations)
 
