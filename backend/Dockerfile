@@ -6,4 +6,4 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && python -m app.cli bootstrap || true; uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.cli init-jobs && (python -m app.cli bootstrap || true) && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]

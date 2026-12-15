@@ -34,7 +34,8 @@ Set at least:
 | `FS_DOMAIN` | your domain, e.g. `survey.yourcompany.in` |
 | `FS_PUBLIC_BASE_URL` | `https://` + your domain |
 | `FS_BOOTSTRAP_PASSWORD` | the first Superroot password (change it after first login) |
-| `FS_STT_PROVIDER` / `FS_STT_API_KEY` | transcription service (`none` until chosen) |
+| `FS_FILE_URL_SECRET` | a long random value (signs file download links) |
+| `FS_STT_PROVIDER` | `none` (default), `sarvam` (short clips, needs `FS_STT_API_KEY`), `google` (files up to about 10 MB, needs `FS_STT_API_KEY`) or `whisper` (`FS_STT_WHISPER_URL` of a self-hosted OpenAI-compatible Whisper server; best for long Telugu and Hindi interviews) |
 
 ## 4. Start
 
@@ -44,7 +45,7 @@ docker compose ps          # all services "Up"
 curl https://$FS_DOMAIN/v1/health
 ```
 
-The API applies database migrations and creates the Superroot account on start. Open
+The API applies database migrations, prepares the job queue and creates the Superroot account on start. The worker transcribes new recordings and voice notes every minute and closes open work days at the configured hour. Open
 `https://<your domain>` and log in as `superroot` with `FS_BOOTSTRAP_PASSWORD`.
 
 ## 5. Update to a new version
