@@ -22,6 +22,7 @@ export default function Dashboard() {
           <div className="grid">
             <div className="stat"><b>{data.surveys_today}</b>{t('surveys_today')}</div>
             <div className="stat"><b>{data.surveys_total}</b>{t('surveys_total')}</div>
+            {data.flagged_today !== undefined && <div className="stat"><b>{data.flagged_today}</b>{t('flagged_today')}</div>}
             <div className="stat"><b>{data.active_projects}</b>{t('active_projects')}</div>
             <div className="stat"><b>{data.checked_in_now}</b>{t('checked_in_now')}</div>
             <div className="stat"><b>{data.unsynced_rejections}</b>{t('unsynced_rejections')}</div>
