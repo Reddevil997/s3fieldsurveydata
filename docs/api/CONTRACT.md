@@ -210,6 +210,6 @@ refresh tokens last 30 days (`FS_MCP_REFRESH_TOKEN_TTL_DAYS`). Web session token
 at `/mcp`. Deactivating or deleting a user stops their connector on the next call and refresh.
 The issuer and resource URLs come from `FS_PUBLIC_BASE_URL`, which must be the public https address.
 
-Tools: `whoami`, `list_users`, `get_user` (more tools are added as the other modules land; each
+Tools: `whoami`, `list_users`, `get_user`, `read_document_text` (`{file_id,offset?,max_chars?}` → `{file,supported,note,text,offset,total_chars,next_offset}`; txt/md/csv/docx, PDFs best effort) (more tools are added as the other modules land; each
 calls the same service as the matching route above).
 
