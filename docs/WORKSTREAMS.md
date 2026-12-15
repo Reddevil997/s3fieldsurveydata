@@ -48,8 +48,9 @@ column per question key, stored through the storage service from workstream 3 (o
 as a download if storage is not merged yet).
 
 ## 3. Backend: uploads and storage, Field Insights, recordings, transcription, impressions
-Branch `feature/insights-recordings`. Files: `backend/app/core/storage.py` (S3/MinIO via boto3 and
-a local-disk backend chosen by `FS_STORAGE_BACKEND`), `backend/app/modules/{insights,recordings,impressions}/*`,
+Branch `feature/insights-recordings`. Files: `backend/app/core/storage.py` (local-disk backend, the
+production default on a Docker volume, plus an optional S3-compatible backend via boto3, chosen by
+`FS_STORAGE_BACKEND`; downloads of local files go through a signed, expiring `/v1/files/{id}/download?token=` route), `backend/app/modules/{insights,recordings,impressions}/*`,
 routers `uploads.py`, `insights.py`, `recordings.py`, `impressions.py`, tests. Write the storage and
 uploads slice first and merge within the first hour (others depend on `file_id`). Transcription:
 pluggable provider interface in `recordings/stt.py` with adapters `none` (marks `disabled`),

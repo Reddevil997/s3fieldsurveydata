@@ -33,8 +33,8 @@ class Settings(BaseSettings):
     s3_secret_key: str = "minioadmin"
     s3_bucket: str = "fieldsurvey"
     s3_region: str = "us-east-1"
-    local_storage_dir: str = "/tmp/fieldsurvey-files"
-    storage_backend: str = "s3"  # "s3" or "local" (tests)
+    local_storage_dir: str = "/data/files"
+    storage_backend: str = "local"  # "local" (default, a Docker volume) or "s3" (any S3-compatible service)
 
     # Speech to text (pluggable; "none" leaves transcripts pending)
     stt_provider: str = "none"

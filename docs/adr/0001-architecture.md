@@ -12,7 +12,9 @@ Date: 2026-12-16. Status: accepted.
    changes the schema adds exactly one Alembic revision on top of the current head.
 4. **Procrastinate** for background jobs (transcription, auto check-out) because it runs on
    PostgreSQL, so no Redis is hosted.
-5. **MinIO** (S3-compatible) for files on the owner's server; tests use a local-disk backend.
+5. **Files on a local Docker volume** by default (`FS_STORAGE_BACKEND=local`), behind a storage
+   interface that also supports any S3-compatible service (`s3`). MinIO was dropped because its
+   official Docker images are no longer published on Docker Hub (pull denied, 16 Dec 2026).
 6. **Declarative questionnaires.** Questions and branching are data; the server validates
    definitions and every submission; the client only interprets them to choose the next screen.
 7. **Client-generated IDs as idempotency keys** for every offline-capable write, with
