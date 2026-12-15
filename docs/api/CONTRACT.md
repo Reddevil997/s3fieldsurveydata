@@ -54,6 +54,20 @@ User: `{id,username,full_name,phone,role,status,must_change_password,preferred_l
 | POST | /projects/{id}/documents | `{title,tags:[str],file_id}` (file uploaded via /uploads) |
 | PATCH/DELETE | /documents/{id} | PATCH `{title?,tags?}` |
 
+Rules (implemented in `app/modules/projects`):
+- Project: `{id,name,brief,target_audience,goals,target_count,respondent_fields,status,
+  created_by_id,created_at,updated_at}`; new projects start as `draft`.
+- A surveyor sees a project only when it is `active` and their assignment is active and within
+  `starts_on`..`ends_on` (local date in the server timezone). Otherwise 404.
+- `assignments`, `documents`, `questionnaires` and `/surveyors/{id}/projects` are pages
+  (`?cursor=&limit=`). `POST /projects/{id}/assignments` returns the project's assignments page.
+  Removing an assignment marks it `active:false`; posting the surveyor again re-activates it.
+  Only active surveyor accounts can be assigned (422 otherwise).
+- `GET /projects/{id}/documents?tag=` filters by tag. Tags are trimmed, lowercased, de-duplicated.
+  `file_id` must be an existing stored file (422 otherwise). Documents carry `project_id`.
+- `stats`, `assignments` and `documents` are admin-only; surveyors may call
+  `/surveyors/{their own id}/projects`.
+
 ## Questionnaires (workstream: projects-questionnaires)
 
 Definition format: see `questionnaire-definition.md`.
@@ -71,6 +85,26 @@ Definition format: see `questionnaire-definition.md`.
 | GET | /questionnaire-versions/{id} | `{id,questionnaire_id,version,definition,status,source,notes,approved_by,approved_at,frozen}` |
 | GET | /projects/{id}/active-questionnaire | surveyor view: the approved version (404 if none) |
 | POST | /questionnaires/validate | `{definition}` → `{valid,errors:[{path,issue}]}` |
+
+Rules (implemented in `app/modules/questionnaires`):
+- A project has at most **one approved version at a time**, across all its questionnaires:
+  approving a version retires every other approved version in the project. This is the version
+  `active-questionnaire` returns and the only one surveyors may submit to.
+- `approve` works from `draft` or `pending_approval`; `reject` only from `pending_approval` and
+  appends `Rejected <time>: <reason>` to `notes`. Wrong state → 409 `conflict`.
+- Only drafts that are not `frozen` can be edited (`PUT`); otherwise 409. Create a new version.
+- An invalid definition → 422 with `details[].field` = `definition.<path>`.
+- `source` defaults to `claude` when the caller came through the connector, else `manual`.
+- Version: `{id,questionnaire_id,project_id,version,definition,status,source,notes,created_by,
+  created_at,approved_by,approved_at,frozen}`. Questionnaire: `{id,project_id,title,created_at,
+  latest_version,approved_version}` with summaries `{id,version,status,source,frozen,created_at,
+  approved_at}`; `GET /questionnaires/{id}` adds `versions` (oldest first).
+- Admin roles only, except `active-questionnaire` and `GET /questionnaire-versions/{id}`, which an
+  assigned surveyor may read for the approved (or a frozen) version of an active project.
+- For other modules (no commit; call inside your own transaction):
+  `QuestionnaireService(session).approved_version(project_id)`,
+  `.version_for_submission(version_id)`, `.mark_frozen(version_id)`;
+  `ProjectService(session).is_assigned(project_id, surveyor_id, on=None)`.
 
 ## Surveys (workstream: surveys-locations)
 
