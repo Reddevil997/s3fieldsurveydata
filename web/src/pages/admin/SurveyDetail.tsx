@@ -5,7 +5,7 @@ import { useSession } from '../../lib/session'
 import { useAT } from '../../i18n/admin'
 import { asItems, fmtTime, newClientId, openFile, useAction, useGet } from '../../components/admin/hooks'
 import { Badge, Empty, ErrorBox, Loading } from '../../components/admin/ui'
-import type { Impression, InsightEntry, Lang, Question, QuestionnaireVersion, Recording, SurveyDetail as S } from '../../components/admin/types'
+import type { Impression, InsightEntry, Revision, Lang, Question, QuestionnaireVersion, Recording, SurveyDetail as S } from '../../components/admin/types'
 
 export default function SurveyDetail() {
   const { id } = useParams<{ id: string }>()
@@ -106,6 +106,7 @@ function Recordings({ surveyId, initial }: { surveyId: string; initial: Recordin
               if (await act.run(() => api(`/transcripts/${r.transcript!.id}/retry`, { method: 'POST' }))) list.reload()
             }}>{t('retry')}</button>
           )}
+          {r.transcript?.error && <p className="error">{r.transcript.error}</p>}
           {r.transcript?.text && <pre>{r.transcript.text}</pre>}
         </div>
       ))}
@@ -122,7 +123,7 @@ function Insights({ surveyId }: { surveyId: string }) {
   const [text, setText] = useState('')
   const [revisionsOf, setRevisionsOf] = useState<string | null>(null)
   const act = useAction()
-  const send = async (parent_id: string | null) => {
+  const send = async (parent_id: string) => {
     if (!text.trim()) return
     const body = { client_id: newClientId(), kind: 'chat', text, parent_id, attachments: [] }
     if (await act.run(() => api(`/surveys/${surveyId}/insights`, { method: 'POST', json: body }))) { setText(''); setReplyTo(null); list.reload() }
@@ -131,7 +132,7 @@ function Insights({ surveyId }: { surveyId: string }) {
   const known = new Set(items.map((e) => e.id))
   const roots = items.filter((e) => !e.parent_id || !known.has(e.parent_id))
   // Plain render functions (not components) so the textarea keeps focus while typing.
-  const composer = (parent: string | null) => (
+  const composer = (parent: string) => (
     <form className="row" onSubmit={(e) => { e.preventDefault(); send(parent) }}>
       <label style={{ flex: 1 }}><textarea rows={2} value={text} placeholder={t('write_reply')} onChange={(e) => setText(e.target.value)} autoFocus={!!parent} /></label>
       <button type="submit" disabled={act.busy}>{t('send')}</button>
@@ -143,24 +144,27 @@ function Insights({ surveyId }: { surveyId: string }) {
         <Badge>{e.kind}</Badge>{e.revision > 1 && <a href="#" onClick={(x) => { x.preventDefault(); setRevisionsOf(revisionsOf === e.id ? null : e.id) }}><Badge tone="warn">{t('revisions')}: {e.revision}</Badge></a>}
       </div>
       {e.audio_file_id && <Audio fileId={e.audio_file_id} />}
+      {e.deleted && <p className="muted"><i>{t('deleted_entry')}</i></p>}
       {e.text && <p style={{ whiteSpace: 'pre-wrap', margin: '.25rem 0' }}>{e.text}</p>}
-      {e.transcript_status && !e.text && <span className="muted">{t('transcript')}: {e.transcript_status}</span>}
+      {e.kind === 'voice' && (e.transcript?.text
+        ? <pre>{e.transcript.text}</pre>
+        : (e.transcript?.status ?? e.transcript_status) && <span className="muted">{t('transcript')}: {e.transcript?.status ?? e.transcript_status}</span>)}
       {e.attachments.length > 0 && (
         <div>{t('attachments')}: {e.attachments.map((a) => (
           <a key={a.id} href="#" style={{ marginRight: '.5rem' }} onClick={(x) => { x.preventDefault(); act.run(() => openFile(a.file_id)) }}>{a.filename}{a.caption ? ` (${a.caption})` : ''}</a>
         ))}</div>
       )}
       {revisionsOf === e.id && <Revisions id={e.id} />}
-      <button className="small secondary" onClick={() => { setReplyTo(replyTo === e.id ? null : e.id); setText('') }}>{t('reply')}</button>
-      {e.author.id === me?.user.id && (
+      {!e.deleted && <button className="small secondary" onClick={() => { setReplyTo(replyTo === e.id ? null : e.id); setText('') }}>{t('reply')}</button>}
+      {!e.deleted && e.author.id === me?.user.id && (
         <button className="small secondary" onClick={async () => {
           const nt = prompt(t('edit'), e.text ?? ''); if (nt === null || nt === e.text) return
           if (await act.run(() => api(`/insights/${e.id}`, { method: 'PATCH', json: { text: nt } }))) list.reload()
         }}>{t('edit')}</button>
       )}
-      <button className="small danger" onClick={async () => {
+      {!e.deleted && <button className="small danger" onClick={async () => {
         if (confirm(t('confirm_delete')) && await act.run(() => api(`/insights/${e.id}`, { method: 'DELETE' }))) list.reload()
-      }}>{t('delete')}</button>
+      }}>{t('delete')}</button>}
       {replyTo === e.id && composer(e.id)}
       {children(e.id).length > 0 && <div className="thread">{children(e.id).map(entry)}</div>}
     </div>
@@ -171,20 +175,20 @@ function Insights({ surveyId }: { surveyId: string }) {
       <ErrorBox error={list.error || act.error} />
       <Empty show={!list.loading && !list.error && items.length === 0} />
       {roots.map(entry)}
-      {replyTo === null && composer(null)}
+      {items.length > 0 && <p className="muted">{t('admins_reply_only')}</p>}
     </div>
   )
 }
 
 function Revisions({ id }: { id: string }) {
   const t = useAT()
-  const r = useGet<{ revision?: number; text: string | null; created_at?: string; edited_at?: string }[] | Page<{ revision?: number; text: string | null; created_at?: string }>>(`/insights/${id}/revisions`)
+  const r = useGet<Revision[] | Page<Revision>>(`/insights/${id}/revisions`)
   const items = asItems(r.data)
   return (
     <div className="thread">
       <b className="muted">{t('revisions')}</b>
       <ErrorBox error={r.error} />
-      {items.map((x, i) => <div key={i} className="muted">#{x.revision ?? i + 1} {fmtTime(x.created_at)}: {x.text}</div>)}
+      {items.map((x, i) => <div key={i} className="muted">#{x.revision ?? i + 1} {x.edited_by?.full_name} {fmtTime(x.edited_at)}: {x.text}</div>)}
     </div>
   )
 }
@@ -201,9 +205,9 @@ function Impressions({ surveyId }: { surveyId: string }) {
       <Empty show={!list.loading && !list.error && items.length === 0} />
       {items.map((m) => (
         <div key={m.id} className="entry">
-          <div><Badge>{m.scope}</Badge>{m.reviewed_at ? <Badge tone="ok">{t('reviewed')} {fmtTime(m.reviewed_at)}</Badge> : (
+          <div><Badge>{m.scope}</Badge>{m.reviewed_at ? <Badge tone="ok">{t('reviewed')} {m.reviewed_by?.full_name} {fmtTime(m.reviewed_at)}</Badge> : (
             <button className="small" disabled={act.busy} onClick={async () => { if (await act.run(() => api(`/impressions/${m.id}/review`, { method: 'POST' }))) list.reload() }}>{t('mark_reviewed')}</button>
-          )} <span className="muted">{fmtTime(m.created_at)}</span></div>
+          )} <span className="muted">{m.created_by?.full_name}{m.via ? ` · ${m.via}` : ''} · {fmtTime(m.created_at)}</span></div>
           <p style={{ whiteSpace: 'pre-wrap' }}>{m.summary}</p>
           {m.structured != null && <pre>{JSON.stringify(m.structured, null, 2)}</pre>}
         </div>

@@ -39,7 +39,8 @@ const en = {
   work_day: 'Work day', check_in: 'Check-in', check_out: 'Check-out', auto_closed: 'auto-closed',
   points: 'Trail points', format: 'Format', export: 'Create export', download: 'Download',
   actor: 'Actor', action: 'Action', target: 'Target', via: 'Via', time: 'Time', details: 'Details',
-  choose: 'Choose…', not_available: 'This part of the server is not available yet.',
+  choose: 'Choose…', deleted_entry: 'This entry was deleted.', admins_reply_only: 'Admins can reply to the surveyor\'s entries.',
+  review_queue: 'Impressions to review', survey: 'Survey', not_available: 'This part of the server is not available yet.',
 }
 export type AdminKey = keyof typeof en
 type Partial = { [K in AdminKey]?: string }

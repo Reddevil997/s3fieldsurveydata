@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type Page } from '../../lib/api'
 import { useAT } from '../../i18n/admin'
-import { asItems, useAction } from '../../components/admin/hooks'
-import { Empty, ErrorBox, Loading } from '../../components/admin/ui'
-import type { Project, Questionnaire } from '../../components/admin/types'
+import { asItems, fmtTime, useAction, usePaged } from '../../components/admin/hooks'
+import { Empty, ErrorBox, Loading, MoreButton } from '../../components/admin/ui'
+import type { Impression, Project, Questionnaire } from '../../components/admin/types'
 
 type Pending = { project: Project; questionnaire: Questionnaire }
 
@@ -62,6 +62,36 @@ export default function Approvals() {
           ))}</tbody>
         </table></div>
       )}
+      <ImpressionQueue projects={items?.map((x) => x.project) ?? []} />
+    </>
+  )
+}
+
+/** Impressions (often written by Claude through the connector) that nobody has reviewed yet. */
+function ImpressionQueue({ projects }: { projects: Project[] }) {
+  const t = useAT()
+  const list = usePaged<Impression>('/impressions?reviewed=false')
+  const act = useAction()
+  const names = new Map(projects.map((p) => [p.id, p.name]))
+  return (
+    <>
+      <div className="row" style={{ marginTop: '1rem' }}><h2 style={{ margin: 0 }}>{t('review_queue')}</h2></div>
+      <ErrorBox error={list.error || act.error} />
+      <Empty show={!list.loading && !list.error && list.items.length === 0} />
+      {list.items.map((m) => (
+        <div key={m.id} className="card">
+          <div className="row">
+            <Link to={`/admin/projects/${m.project_id}`}>{names.get(m.project_id) ?? t('project')}</Link>
+            {m.survey_id && <Link to={`/admin/surveys/${m.survey_id}`}>{t('survey')}</Link>}
+            <span className="muted">{m.scope} · {m.created_by?.full_name}{m.via ? ` · ${m.via}` : ''} · {fmtTime(m.created_at)}</span>
+            <button className="small" style={{ marginLeft: 'auto' }} disabled={act.busy} onClick={async () => {
+              if (await act.run(() => api(`/impressions/${m.id}/review`, { method: 'POST' }))) list.reload()
+            }}>{t('mark_reviewed')}</button>
+          </div>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{m.summary}</p>
+        </div>
+      ))}
+      <MoreButton hasMore={list.hasMore} onClick={list.more} busy={list.loading} />
     </>
   )
 }

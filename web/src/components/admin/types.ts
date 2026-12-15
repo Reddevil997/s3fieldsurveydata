@@ -43,7 +43,7 @@ export type SurveySummary = {
   id: string; client_id: string; project_id: string; surveyor: { id: string; full_name: string }; respondent_code: string
   submitted_at: string; language: string; location: (Point & { accuracy_m?: number }) | null; flags: string[]
 }
-export type Transcript = { id?: string; status: string; language: string | null; segments: unknown; text: string | null }
+export type Transcript = { id?: string; status: string; provider?: string | null; language: string | null; segments: unknown; text: string | null; error?: string | null }
 export type Recording = { id: string; file_id: string; duration_seconds: number | null; transcript: Transcript | null }
 export type SurveyDetail = SurveySummary & {
   answers: Record<string, unknown>; questionnaire_version_id: string; insights_count: number; recordings: Recording[]
@@ -51,14 +51,17 @@ export type SurveyDetail = SurveySummary & {
 }
 export type InsightEntry = {
   id: string; client_id: string; survey_id: string; author: { id: string; full_name: string; role: Role }; parent_id: string | null
-  kind: 'note' | 'voice' | 'chat'; text: string | null; audio_file_id: string | null; transcript_status: string | null; revision: number
+  kind: 'note' | 'voice' | 'chat'; text: string | null; audio_file_id: string | null; transcript_status: string | null; transcript?: Transcript | null
+  revision: number; deleted?: boolean
   attachments: { id: string; file_id: string; filename: string; content_type: string; caption: string | null }[]
   created_at: string; updated_at: string
 }
 export type Impression = {
   id: string; project_id: string; survey_id: string | null; scope: string; summary: string; structured?: unknown
-  reviewed_at?: string | null; reviewed_by?: string | null; created_at?: string
+  created_by?: { id: string; full_name: string } | null; via?: string
+  reviewed_at?: string | null; reviewed_by?: { id: string; full_name: string } | null; created_at?: string
 }
+export type Revision = { revision: number; text: string | null; edited_by?: { id: string; full_name: string; role: string } | null; edited_at?: string }
 export type LivePosition = { surveyor: { id: string; full_name: string }; lat: number; lng: number; recorded_at: string; accuracy_m: number | null; online: boolean; checked_in: boolean }
 export type WorkDay = { id: string; day: string; checked_in_at: string; check_in_location: Point | null; checked_out_at: string | null; auto_closed: boolean }
 export type History = { points: { lat: number; lng: number; recorded_at: string; source: string }[]; surveys: { id: string; lat: number; lng: number; submitted_at: string; project_id: string }[]; work_day: WorkDay | null }
