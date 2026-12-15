@@ -14,3 +14,16 @@ def auto_checkout(timestamp: int) -> int:
 
     with session_factory()() as session:
         return LocationService(session, get_settings()).auto_checkout()
+
+
+# ---- transcription (recordings workstream) -------------------------------------------------
+@app.periodic(cron="* * * * *", periodic_id="transcribe_pending")
+@app.task(queue="transcription", queueing_lock="transcribe_pending", pass_context=False)
+def transcribe_pending(timestamp: int) -> int:
+    """Every minute: transcribe pending recordings and voice notes (rows locked, skip-locked)."""
+    from app.core.config import get_settings
+    from app.core.db import session_factory
+    from app.modules.recordings.service import RecordingsService
+
+    with session_factory()() as session:
+        return RecordingsService(session, get_settings()).process_pending()
