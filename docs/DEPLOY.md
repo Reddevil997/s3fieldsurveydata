@@ -46,7 +46,8 @@ real certificate for it, so HTTPS and the Claude connector work. Switch to your 
 
 To also make `https://<server IP>` open the app (browsers otherwise reject it, because the
 certificate is for the name), copy `deploy/caddy/ip-redirect.caddy.example` to
-`deploy/caddy/ip-redirect.caddy`, put in the IP and run `docker compose up -d web`. Caddy gets a
+`deploy/caddy/ip-redirect.caddy`, put in the IP, set `FS_DEFAULT_SNI=<the IP>` in `.env` (browsers
+send no server name when opening an IP) and run `docker compose up -d --build web`. Caddy gets a
 short-lived Let's Encrypt certificate for the IP and redirects to the domain.
 
 ## 4. Start
