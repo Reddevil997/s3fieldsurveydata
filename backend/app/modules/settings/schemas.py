@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 class SettingItem(BaseModel):
     key: str
-    group: Literal["field", "security", "transcription", "uploads"]
+    group: Literal["field", "team", "security", "transcription", "uploads"]
     label: str
     help: str
     kind: Literal["int", "str", "choice", "languages", "timezone", "url"]

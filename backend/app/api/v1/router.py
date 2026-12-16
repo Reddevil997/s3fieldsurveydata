@@ -22,3 +22,7 @@ for _r in (surveys, sync, locations, dashboard, exports, audit):
 from app.api.v1 import settings  # noqa: E402  runtime settings
 
 api_router.include_router(settings.router)
+
+from app.api.v1 import team  # noqa: E402  team performance and attendance
+
+api_router.include_router(team.router)

@@ -16,6 +16,8 @@ import MapPage from './MapPage'
 import Exports from './Exports'
 import Audit from './Audit'
 import Settings from './Settings'
+import Team from './Team'
+import Attendance from './Attendance'
 import ConnectClaude from './ConnectClaude'
 
 const USER_ACTIONS = ['users.manage_surveyors', 'users.manage_assistant_admins', 'users.manage_admins']
@@ -29,6 +31,8 @@ export default function AdminHome() {
     { to: 'projects', key: 'projects', show: true },
     { to: 'approvals', key: 'approvals', show: can('questionnaires.approve') },
     { to: 'surveys', key: 'surveys', show: can('surveys.view_all') },
+    { to: 'team', key: 'team', show: can('surveys.view_all') },
+    { to: 'attendance', key: 'attendance', show: can('locations.view_all') },
     { to: 'map', key: 'map', show: can('locations.view_all') },
     { to: 'exports', key: 'exports', show: can('exports.create') },
     { to: 'audit', key: 'audit', show: can('settings.manage') },
@@ -56,6 +60,8 @@ export default function AdminHome() {
         <Route path="exports" element={<Exports />} />
         <Route path="audit" element={<Audit />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="team" element={<Team />} />
+        <Route path="attendance" element={<Attendance />} />
         <Route path="claude" element={<ConnectClaude />} />
         <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
       </Routes>

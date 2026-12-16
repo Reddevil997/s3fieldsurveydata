@@ -34,3 +34,5 @@
 .admin label.check { flex-direction: row; align-items: center; gap: .35rem; }
 .admin .sticky-actions { position: sticky; bottom: 0; background: #f5f7fa; padding: .75rem 0; }
 .admin ol.steps li { margin-bottom: .5rem; }
+.admin tr.dim td { opacity: .6; }
+.admin table.team td, .admin table.team th { white-space: nowrap; }

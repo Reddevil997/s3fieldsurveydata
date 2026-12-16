@@ -16,6 +16,8 @@ You land on **Dashboard** after logging in. The menu on the left has:
 | Questionnaires (inside a project) | Build questions in the visual builder or as JSON, press **Validate**, then save a draft. |
 | Approvals | Approve a draft questionnaire. Surveyors only see approved versions. Once used by surveys a version is frozen, so changes become a new version. |
 | Surveys | Every submitted survey with answers, location, flags, recordings, transcripts and the Field Insights thread. You can reply to a surveyor's insights and mark them reviewed. |
+| Team | Each surveyor's surveys today, this week and in total against the daily and weekly targets (set by Superroot in Settings), valid, flagged and rejected surveys, days and hours in the field, first and last check-in, and a ranking: most valid surveys first, then fewer rejected, then more hours. Filter by dates and project. |
+| Attendance | Daily log of check-in and check-out time and place (map link), hours and surveys per surveyor, with a per-surveyor summary (days present, total hours, days they forgot to check out). Export to Excel (with a Summary sheet) or CSV for stipend and attendance records. |
 | Map | Live position of every checked-in surveyor, their trail for a day, and the ground covered. |
 | Exports | Create an Excel or CSV export for a project and date range, then download it. |
 | Audit log | Who changed what and when (Superroot). |

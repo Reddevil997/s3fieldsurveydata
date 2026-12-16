@@ -16,7 +16,7 @@ MB = 1024 * 1024
 
 @dataclass(frozen=True)
 class Spec:
-    group: str          # field | security | transcription | uploads
+    group: str          # field | team | security | transcription | uploads
     kind: str           # int | str | choice | languages | timezone | url
     label: str
     help: str = ""
@@ -36,6 +36,9 @@ SPECS: dict[str, Spec] = {
     "location_retention_days": Spec("field", "int", "Keep location history for", "", 1, 3650, unit="days"),
     "trail_distance_flag_meters": Spec("field", "int", "Far-from-trail flag distance", "A survey further than this from the surveyor's trail is flagged.", 50, 50000, unit="meters"),
     "languages": Spec("field", "languages", "Languages", "Languages offered in the app and questionnaires.", choices=LANGUAGES),
+    # Team targets
+    "surveyor_daily_target": Spec("team", "int", "Daily survey target per surveyor", "Shown on the Team page; 0 means no target.", 0, 1000, unit="surveys"),
+    "surveyor_weekly_target": Spec("team", "int", "Weekly survey target per surveyor", "Monday to Sunday; 0 means no target.", 0, 10000, unit="surveys"),
     # Security
     "session_ttl_hours": Spec("security", "int", "Login session length", "Applies to new logins.", 1, 720, unit="hours"),
     "login_max_failures": Spec("security", "int", "Failed logins before lockout", "", 1, 100),
@@ -55,6 +58,7 @@ SPECS: dict[str, Spec] = {
 
 GROUPS = (
     ("field", "Field operations"),
+    ("team", "Team targets"),
     ("security", "Security"),
     ("transcription", "Transcription"),
     ("uploads", "Upload limits"),
