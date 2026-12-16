@@ -25,3 +25,14 @@
 .admin pre { white-space: pre-wrap; word-break: break-word; background: #f5f7fa; padding: .5rem; border-radius: 6px; }
 .admin textarea.code { font-family: ui-monospace, monospace; min-height: 24rem; width: 100%; box-sizing: border-box; }
 .admin a { color: #1f4e79; }
+.admin .notice { border-left: 4px solid #1b6e3a; }
+.admin code.secret { font-size: 1.05rem; padding: .35rem .6rem; background: #f5f7fa; border-radius: 6px; user-select: all; word-break: break-all; }
+.admin .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 1.5rem; }
+.admin .setting { display: flex; flex-direction: column; gap: .3rem; align-items: flex-start; }
+.admin .setting > label { width: 100%; }
+.admin .checks { display: flex; gap: 1rem; padding: .3rem 0; }
+.admin label.check { flex-direction: row; align-items: center; gap: .35rem; }
+.admin .sticky-actions { position: sticky; bottom: 0; background: #f5f7fa; padding: .75rem 0; }
+.admin ol.steps li { margin-bottom: .5rem; }
+.admin tr.dim td { opacity: .6; }
+.admin table.team td, .admin table.team th { white-space: nowrap; }

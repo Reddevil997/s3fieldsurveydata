@@ -23,6 +23,8 @@ export default function Users() {
   const creatable = ROLES.filter((r) => MANAGE[r] && can(MANAGE[r]!))
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+  const [resetting, setResetting] = useState<User | null>(null)
+  const [issued, setIssued] = useState<{ username: string; password: string } | null>(null)
   const act = useAction()
 
   const canManage = (u: User) => !!MANAGE[u.role] && can(MANAGE[u.role]!) && u.id !== me?.user.id
@@ -32,9 +34,11 @@ export default function Users() {
     <>
       <div className="row">
         <h2 style={{ margin: 0 }}>{t('users')}</h2>
-        {creatable.length > 0 && <button onClick={() => setCreating((x) => !x)}>{t('new_user')}</button>}
+        {creatable.length > 0 && <button onClick={() => { setCreating((x) => !x); setResetting(null) }}>{t('new_user')}</button>}
       </div>
-      {creating && <CreateUser roles={creatable} languages={languages} onDone={() => { setCreating(false); list.reload() }} />}
+      {issued && <IssuedPassword {...issued} onClose={() => setIssued(null)} />}
+      {creating && <CreateUser roles={creatable} languages={languages} onDone={(username, password) => { setCreating(false); setIssued({ username, password }); list.reload() }} />}
+      {resetting && <ResetPassword user={resetting} onCancel={() => setResetting(null)} onDone={(password) => { setIssued({ username: resetting.username, password }); setResetting(null); list.reload() }} />}
       <form className="row" onSubmit={(e) => { e.preventDefault(); setQuery(q) }}>
         <label>{t('role')}<select value={role} onChange={(e) => setRole(e.target.value)}><option value="">{t('all')}</option>{ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
         <label>{t('status')}<select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('all')}</option><option value="active">active</option><option value="deactivated">deactivated</option></select></label>
@@ -61,10 +65,7 @@ export default function Users() {
                         {u.status === 'active'
                           ? <button className="small secondary" disabled={act.busy} onClick={() => run(() => api(`/users/${u.id}/deactivate`, { method: 'POST' }))}>{t('deactivate')}</button>
                           : <button className="small secondary" disabled={act.busy} onClick={() => run(() => api(`/users/${u.id}/activate`, { method: 'POST' }))}>{t('activate')}</button>}
-                        <button className="small secondary" disabled={act.busy} onClick={() => {
-                          const pw = prompt(`${t('new_password')} — ${u.username}`)
-                          if (pw) run(() => api(`/users/${u.id}/reset-password`, { method: 'POST', json: { new_password: pw } }))
-                        }}>{t('reset_password')}</button>
+                        <button className="small secondary" onClick={() => { setResetting(u); setCreating(false) }}>{t('reset_password')}</button>
                         <button className="small danger" disabled={act.busy} onClick={() => { if (confirm(t('confirm_delete'))) run(() => api(`/users/${u.id}`, { method: 'DELETE' })) }}>{t('delete')}</button>
                       </>
                     )}</td>
@@ -81,16 +82,62 @@ export default function Users() {
   )
 }
 
-function CreateUser({ roles, languages, onDone }: { roles: Role[]; languages: Lang[]; onDone: () => void }) {
+/** A random temporary password suggestion (convenience only; the server checks the rules). */
+function suggestPassword() {
+  const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ'
+  const digits = '23456789'
+  const pick = (set: string, n: number) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => set[x % set.length]).join('')
+  return `${pick(letters, 6)}-${pick(digits, 4)}`
+}
+
+function IssuedPassword({ username, password, onClose }: { username: string; password: string; onClose: () => void }) {
   const t = useAT()
-  const [f, setF] = useState({ username: '', full_name: '', phone: '', role: roles[roles.length - 1], password: '', preferred_language: 'en' as Lang })
+  return (
+    <div className="card notice" role="status">
+      <strong>{t('temp_password_for')} {username}</strong>
+      <div className="row"><code className="secret">{password}</code>
+        <button className="small secondary" onClick={() => navigator.clipboard?.writeText(password)}>{t('copy')}</button>
+        <button className="small secondary" onClick={onClose}>{t('close')}</button></div>
+      <p className="muted">{t('temp_password_hint')}</p>
+    </div>
+  )
+}
+
+function ResetPassword({ user, onCancel, onDone }: { user: User; onCancel: () => void; onDone: (password: string) => void }) {
+  const t = useAT()
+  const [pw, setPw] = useState(suggestPassword)
+  const act = useAction()
+  return (
+    <form className="card" onSubmit={async (e) => {
+      e.preventDefault()
+      const r = await act.run(() => api(`/users/${user.id}/reset-password`, { method: 'POST', json: { new_password: pw } }))
+      if (r) onDone(pw)
+    }}>
+      <h3>{t('reset_password')}: {user.full_name} ({user.username})</h3>
+      <p className="muted">{t('reset_hint')}</p>
+      <div className="row">
+        <label>{t('new_password')}<input required type="text" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+        <button type="button" className="secondary" onClick={() => setPw(suggestPassword())}>{t('generate')}</button>
+      </div>
+      <ErrorBox error={act.error} />
+      <div className="row">
+        <button type="submit" disabled={act.busy}>{t('reset_password')}</button>
+        <button type="button" className="secondary" onClick={onCancel}>{t('cancel')}</button>
+      </div>
+    </form>
+  )
+}
+
+function CreateUser({ roles, languages, onDone }: { roles: Role[]; languages: Lang[]; onDone: (username: string, password: string) => void }) {
+  const t = useAT()
+  const [f, setF] = useState({ username: '', full_name: '', phone: '', role: roles[roles.length - 1], password: suggestPassword(), preferred_language: 'en' as Lang })
   const act = useAction()
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   return (
     <form className="card" onSubmit={async (e) => {
       e.preventDefault()
       const r = await act.run(() => api('/users', { method: 'POST', json: { ...f, phone: f.phone || null } }))
-      if (r) onDone()
+      if (r) onDone(f.username.trim().toLowerCase(), f.password)
     }}>
       <h3>{t('new_user')}</h3>
       <div className="row">
@@ -99,8 +146,10 @@ function CreateUser({ roles, languages, onDone }: { roles: Role[]; languages: La
         <label>{t('phone')}<input value={f.phone} onChange={set('phone')} /></label>
         <label>{t('role')}<select value={f.role} onChange={set('role')}>{roles.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
         <label>{t('language')}<select value={f.preferred_language} onChange={set('preferred_language')}>{languages.map((l) => <option key={l}>{l}</option>)}</select></label>
-        <label>{t('password')}<input required type="text" autoComplete="new-password" value={f.password} onChange={set('password')} /></label>
+        <label>{t('temp_password')}<input required type="text" autoComplete="new-password" value={f.password} onChange={set('password')} /></label>
+        <button type="button" className="secondary" onClick={() => setF({ ...f, password: suggestPassword() })}>{t('generate')}</button>
       </div>
+      <p className="muted">{t('temp_password_hint')}</p>
       <ErrorBox error={act.error} />
       <button type="submit" disabled={act.busy}>{t('create')}</button>
     </form>

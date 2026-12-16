@@ -8,3 +8,6 @@ __pycache__/
 node_modules/
 dist/
 web/dev-dist/
+
+# Per-server Caddy sites (see deploy/caddy/*.example)
+deploy/caddy/*.caddy

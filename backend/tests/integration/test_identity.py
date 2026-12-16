@@ -37,15 +37,36 @@ def test_all_admin_roles_manage_surveyors(client, make_user):
 
 
 def test_role_boundaries(client, make_user):
+    root, _ = make_user("superroot")
     _, asst = make_user("assistant_admin")
     _, adm = make_user("admin")
     _, sv = make_user("surveyor")
-    body = {"username": "x-admin", "full_name": "X", "role": "admin", "password": "abc12345"}
-    assert client.post("/v1/users", headers=auth(asst), json=body).status_code == 403
+    # Every admin role creates every non-superroot role.
+    for who, tok in (("asst", asst), ("adm", adm)):
+        for role in ("admin", "assistant_admin", "surveyor"):
+            body = {"username": f"{who}-{role}".replace("_", "-"), "full_name": "X", "role": role,
+                    "password": "abc12345"}
+            assert client.post("/v1/users", headers=auth(tok), json=body).status_code == 201
+    # Nobody creates or manages a superroot through the API; surveyors manage nobody.
+    body = {"username": "x-root", "full_name": "X", "role": "superroot", "password": "abc12345"}
     assert client.post("/v1/users", headers=auth(adm), json=body).status_code == 403
-    body["role"] = "assistant_admin"
-    assert client.post("/v1/users", headers=auth(adm), json=body).status_code == 201
+    assert client.post(f"/v1/users/{root.id}/reset-password", headers=auth(asst),
+                       json={"new_password": "abc12345"}).status_code == 403
     assert client.get("/v1/users", headers=auth(sv)).status_code == 403
+
+
+def test_assistant_admin_resets_admin_password(client, make_user):
+    target, _ = make_user("admin", username="boss", password="old12345")
+    _, asst = make_user("assistant_admin")
+    r = client.post(f"/v1/users/{target.id}/reset-password", headers=auth(asst),
+                    json={"new_password": "temp9876"})
+    assert r.status_code == 204
+    login = client.post("/v1/auth/login", json={"username": "boss", "password": "temp9876"}).json()
+    assert login["user"]["must_change_password"] is True
+    tok = login["token"]
+    assert client.post("/v1/auth/change-password", headers=auth(tok), json={
+        "current_password": "temp9876", "new_password": "fresh4321"}).status_code == 204
+    assert client.get("/v1/auth/me", headers=auth(tok)).json()["user"]["must_change_password"] is False
 
 
 def test_deactivated_user_session_revoked(client, make_user):

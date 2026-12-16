@@ -38,9 +38,11 @@ class Action(enum.StrEnum):
 
 _MATRIX: dict[Role, frozenset[Action]] = {
     Role.SUPERROOT: frozenset(Action) - {Action.COLLECT},
+    # All three admin roles manage every non-superroot account (owner decision, 16 Dec 2026).
     Role.ADMIN: frozenset(
         {
-            Action.MANAGE_SURVEYORS, Action.MANAGE_ASSISTANT_ADMINS, Action.PROJECTS_EDIT,
+            Action.MANAGE_SURVEYORS, Action.MANAGE_ASSISTANT_ADMINS, Action.MANAGE_ADMINS,
+            Action.PROJECTS_EDIT,
             Action.QUESTIONNAIRES_EDIT, Action.QUESTIONNAIRES_APPROVE, Action.ASSIGN_SURVEYORS,
             Action.DELETE_DATA, Action.VIEW_ALL_SURVEYS, Action.VIEW_ALL_LOCATIONS, Action.EXPORT,
             Action.USE_CONNECTOR,
@@ -48,7 +50,8 @@ _MATRIX: dict[Role, frozenset[Action]] = {
     ),
     Role.ASSISTANT_ADMIN: frozenset(
         {
-            Action.MANAGE_SURVEYORS, Action.PROJECTS_EDIT, Action.QUESTIONNAIRES_EDIT,
+            Action.MANAGE_SURVEYORS, Action.MANAGE_ASSISTANT_ADMINS, Action.MANAGE_ADMINS,
+            Action.PROJECTS_EDIT, Action.QUESTIONNAIRES_EDIT,
             Action.QUESTIONNAIRES_APPROVE, Action.ASSIGN_SURVEYORS, Action.VIEW_ALL_SURVEYS,
             Action.VIEW_ALL_LOCATIONS, Action.EXPORT, Action.USE_CONNECTOR,
         }

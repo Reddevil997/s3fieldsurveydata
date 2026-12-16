@@ -12,11 +12,12 @@ from app.models.oauth import OAuthAuthorizationCode, OAuthClient, OAuthRefreshTo
 from app.models.projects import Document, Project, ProjectAssignment
 from app.models.questionnaires import Questionnaire, QuestionnaireVersion
 from app.models.recordings import Recording, StoredFile, Transcript, UploadSession
+from app.models.settings import AppSetting
 from app.models.surveys import Answer, Respondent, Survey
 from app.models.sync import SyncReceipt
 
 __all__ = [
-    "Answer", "Attachment", "AuditLog", "Document", "Impression", "InsightEntry",
+    "Answer", "AppSetting", "Attachment", "AuditLog", "Document", "Impression", "InsightEntry",
     "InsightRevision", "LocationPoint", "LoginAttempt", "OAuthAuthorizationCode", "OAuthClient", "OAuthRefreshToken", "Project", "ProjectAssignment",
     "Questionnaire", "QuestionnaireVersion", "Recording", "Respondent", "StoredFile", "Survey",
     "SyncReceipt", "Transcript", "UploadSession", "User", "UserSession", "WorkDay",

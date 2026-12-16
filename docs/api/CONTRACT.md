@@ -32,10 +32,41 @@ same pull request and called out at the top of the PR description. The generated
 | POST | /users | `{username,full_name,phone?,role,password,preferred_language}` |
 | GET/PATCH/DELETE | /users/{id} | PATCH `{full_name?,phone?,preferred_language?}`; DELETE is soft |
 | POST | /users/{id}/deactivate, /users/{id}/activate, /users/{id}/reset-password | |
-| GET | /config | business configuration for clients (intervals, limits, languages) |
+| GET | /config | business configuration for clients (intervals, limits, languages), including Superroot's runtime settings |
 | GET | /health | |
 
 User: `{id,username,full_name,phone,role,status,must_change_password,preferred_language,created_at}`.
+
+Account management rules (changed 16 Dec 2026, owner decision): Superroot, Admin and Assistant Admin
+may each create, edit, deactivate, delete and reset the password of **Admin, Assistant Admin and
+Surveyor** accounts (`users.manage_admins`, `users.manage_assistant_admins`,
+`users.manage_surveyors` are in all three admin roles). Nobody manages a Superroot account or their
+own account through `/users`; Superroot accounts come only from the bootstrap command.
+`POST /users` and `reset-password` set `must_change_password: true`; clients must send such a user
+to `POST /auth/change-password` before anything else, which clears it.
+
+## Runtime settings (Superroot)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /settings | `{groups:[{key,label}], items:[SettingItem]}` |
+| PATCH | /settings | `{changes:{key: value|null}}` → same as GET. `null` resets a key to the server default (.env) |
+
+SettingItem: `{key,group,label,help,kind:"int"|"str"|"choice"|"languages"|"timezone"|"url",min,max,unit,
+choices,secret,value,default,has_value,overridden}`. Secret items (`stt_api_key`) are write-only:
+`value` and `default` are always `null`; an empty string in `changes` keeps the stored secret.
+
+Rules (implemented in `app/modules/settings`): requires `settings.manage` (Superroot), else 403.
+Editable keys: field operations (`location_interval_seconds`, `live_position_refresh_seconds`,
+`auto_checkout_hour_local`, `timezone`, `location_retention_days`, `trail_distance_flag_meters`,
+`languages`), security (`session_ttl_hours`, `login_max_failures`, `login_lockout_minutes`,
+`password_min_length`), team targets (`surveyor_daily_target`, `surveyor_weekly_target`), transcription (`stt_provider`, `stt_api_key`, `stt_whisper_url`,
+`stt_model`, `stt_timeout_seconds`) and uploads (`max_upload_bytes`, `recording_max_upload_bytes`,
+`upload_chunk_bytes`). Any other key, a wrong type or an out-of-range value → 422 with
+`details[].field` = the key. Cross-checks: chunk size ≤ recording size; `whisper` needs a URL;
+`sarvam`/`google` need an API key. Overrides are stored in `app_settings` and apply to the next
+request, background job and connector call without a restart; `/v1/config` reflects them.
+Changes are audited as `settings.update` with the key names only.
 
 ## Projects and assignments (workstream: projects-questionnaires)
 
@@ -207,6 +238,37 @@ Transcription runs in the worker (Procrastinate periodic task every minute) with
 | GET | /dashboard | admins: `{surveys_today,surveys_total,flagged_today,active_projects,checked_in_now,unsynced_rejections,by_project:[{project_id,name,status,target_count,surveys_total,surveys_today}]}` (unsynced_rejections = rejected receipts in the last 7 days; by_project lists draft and active projects) |
 | POST | /exports | `{project_id,from?,to?,format:"xlsx"|"csv"}` → `{file_id,filename,rows}` (synchronous; download via `/files/{file_id}/url`). One row per survey: survey/surveyor/time/location/flags columns, `respondent.<field>` columns, then one column per question key; text starting with = + - @ is prefixed with `'` |
 | GET | /audit | superroot only. `?actor_id=&action=(prefix)&target_type=&target_id=` page of `{id,actor:{id,full_name}|null,action,target_type,target_id,via,data,created_at}` |
+
+## Team performance and attendance
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /team/performance | `?from=&to=&project_id=` (local dates, optional; default all time) → `{today,week_start,from,to,project_id,targets:{daily,weekly},ranking_rule,items:[PerformanceRow]}` ranked |
+| GET | /attendance | `?from=&to=&surveyor_id=` (default: 1st of this month → today; at most 93 days) → `{from,to,items:[AttendanceRow],summary:[AttendanceSummary]}` |
+| POST | /attendance/export | `{from,to,surveyor_id?,format:"xlsx"|"csv"}` (at most 366 days) → `{file_id,filename,rows}`; download via `/files/{file_id}/url` |
+
+PerformanceRow: `{rank,surveyor:{id,full_name,username,status},surveys_today,surveys_week,surveys_total,
+valid_total,flagged,rejected,today_target_pct,week_target_pct,total_target,total_target_pct,days_worked,
+hours_in_field,avg_surveys_per_day,first_check_in_at,last_check_in_at,checked_in_today_at}`.
+AttendanceRow: `{id,day,surveyor:{id,full_name,username},checked_in_at,check_in_location:{lat,lng}|null,
+checked_out_at,check_out_location,auto_closed,status:"in_field"|"checked_out"|"auto_closed",hours,surveys}`.
+AttendanceSummary: `{surveyor,days_present,total_hours,average_hours_per_day,days_not_checked_out,surveys}`.
+
+Rules (implemented in `app/modules/team/domain.py`):
+- Performance needs `surveys.view_all`; attendance needs `locations.view_all`; the export also needs
+  `exports.create` (all three admin roles). Surveyors get 403.
+- `surveys_today` and `surveys_week` (Monday–Sunday, server timezone) are always current;
+  `surveys_total`, `flagged` (surveys with any flag), `rejected` (survey submissions with a rejected
+  sync receipt, i.e. not yet fixed and resent), days and hours follow `from`/`to`; survey counts
+  also follow `project_id`. Deleted surveys are not counted. `valid_total = surveys_total - flagged`.
+- Hours of a work day = check-out − check-in; a day still open counts until now; auto-closed days
+  end at the configured check-out hour.
+- Targets come from the Superroot settings `surveyor_daily_target` and `surveyor_weekly_target`
+  (0 = none → `null` percentages). `total_target = daily target × days_worked`.
+- Ranking: most `valid_total` first; ties: fewer `rejected`, then more `hours_in_field`; rows equal on
+  all three share a rank. Surveyors with no activity are listed only while active.
+- The export has one row per work day (local times, coordinates and a map link for both places,
+  hours, status, surveys) and, in xlsx, a `Summary` sheet per surveyor. Audited as `attendance.export`.
 
 ## Claude connector (workstream: mcp-connector)
 

@@ -14,6 +14,8 @@ chats they already have. No Anthropic API key is stored on the server.
 
 ## Add the connector in Claude (each admin)
 
+The app shows these steps with the exact connector URL under **Connect Claude** in the admin menu.
+
 1. In Claude, open **Settings → Connectors → Add custom connector**. On a Team plan an owner may
    need to add it once for the organization first; members then click **Connect**.
 2. Name: `Field Survey`. URL: `https://YOUR_DOMAIN/mcp`. Leave the OAuth client fields empty

@@ -1,3 +1,8 @@
+{
+	# Certificate for clients that send no server name (browsers opening https://<IP>).
+	default_sni {$FS_DEFAULT_SNI:localhost}
+}
+
 {$FS_DOMAIN} {
 	encode gzip
 	handle /v1/* {
@@ -18,3 +23,6 @@
 		file_server
 	}
 }
+
+# Optional per-server sites, e.g. deploy/caddy/ip-redirect.caddy (mounted by docker-compose.yml).
+import /etc/caddy/sites.d/*.caddy

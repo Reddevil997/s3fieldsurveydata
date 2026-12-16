@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     recording_max_upload_bytes: int = 500 * 1024 * 1024
     upload_chunk_bytes: int = 5 * 1024 * 1024
     languages: list[str] = ["te", "hi", "en"]
+    # Team performance targets per surveyor (0 = no target)
+    surveyor_daily_target: int = 0
+    surveyor_weekly_target: int = 0
 
     # Object storage (MinIO / S3 compatible)
     s3_endpoint_url: str = "http://localhost:9000"

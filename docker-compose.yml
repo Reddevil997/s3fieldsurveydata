@@ -43,8 +43,9 @@ services:
     build: ./web
     environment:
       FS_DOMAIN: ${FS_DOMAIN:-:80}
+      FS_DEFAULT_SNI: ${FS_DEFAULT_SNI:-localhost}
     ports: ["80:80", "443:443"]
-    volumes: [caddydata:/data]
+    volumes: [caddydata:/data, ./deploy/caddy:/etc/caddy/sites.d:ro]
     depends_on: [api]
     restart: unless-stopped
 
