@@ -6,6 +6,7 @@ roles that manage everything and work with the data from their own Claude app th
 - Design: see the design plan; architecture decisions in `docs/adr/`.
 - API: `docs/api/CONTRACT.md`; live docs at `/docs` on the API.
 - Standards: `docs/ENGINEERING_STANDARDS.md`.
+- How to use the app (admins and surveyors): `docs/USER_GUIDE.md`. Claude connector setup: `docs/CLAUDE_CONNECTOR.md`.
 
 ## Run locally for development
 
@@ -19,4 +20,4 @@ cd ../web && npm install && npm run dev   # http://localhost:5173
 
 ## Deploy
 
-See `docs/DEPLOY.md` (written at the end of the build).
+See `docs/DEPLOY.md`.
