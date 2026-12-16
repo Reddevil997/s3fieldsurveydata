@@ -18,3 +18,6 @@
 		file_server
 	}
 }
+
+# Optional per-server sites, e.g. deploy/caddy/ip-redirect.caddy (mounted by docker-compose.yml).
+import /etc/caddy/sites.d/*.caddy

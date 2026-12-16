@@ -44,6 +44,11 @@ No domain yet? Use the free `sslip.io` name for the server's IP, for example
 `FS_DOMAIN=34-44-240-59.sslip.io` and `FS_PUBLIC_BASE_URL=https://34-44-240-59.sslip.io`. Caddy gets a
 real certificate for it, so HTTPS and the Claude connector work. Switch to your own domain later.
 
+To also make `https://<server IP>` open the app (browsers otherwise reject it, because the
+certificate is for the name), copy `deploy/caddy/ip-redirect.caddy.example` to
+`deploy/caddy/ip-redirect.caddy`, put in the IP and run `docker compose up -d web`. Caddy gets a
+short-lived Let's Encrypt certificate for the IP and redirects to the domain.
+
 ## 4. Start
 
 ```bash

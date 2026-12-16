@@ -1,0 +1,12 @@
+# Optional: make https://<server IP> work by giving the bare IP its own short-lived Let's Encrypt
+# certificate (renewed automatically) and redirecting to the main domain.
+# Copy to ip-redirect.caddy (git-ignored), replace the IP, then: docker compose up -d web
+# Ports 80 and 443 must be open to the internet.
+203.0.113.10 {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	redir https://{$FS_DOMAIN}{uri} permanent
+}
