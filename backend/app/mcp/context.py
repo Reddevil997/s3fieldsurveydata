@@ -18,6 +18,7 @@ from app.core.errors import AppError
 from app.mcp.config import get_mcp_settings
 from app.mcp.oauth.service import OAuthService
 from app.modules.identity.domain import Actor
+from app.modules.settings.service import effective_settings
 
 ServiceCall = Callable[[Session, Settings, Actor], Any]
 
@@ -27,10 +28,10 @@ def run_as_caller(fn: ServiceCall) -> Any:
     token = get_access_token()
     if token is None:
         raise ToolError("Not signed in. Reconnect the Field Survey connector in Claude.")
-    settings = get_settings()
     session = session_factory()()
     try:
         try:
+            settings = effective_settings(session, get_settings())
             actor = OAuthService(session, settings, get_mcp_settings()).actor_for_access_token(token.token)
             result = fn(session, settings, actor)
         except AppError as exc:

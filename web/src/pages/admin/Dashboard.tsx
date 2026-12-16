@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useSession } from '../../lib/session'
 import { useAT } from '../../i18n/admin'
 import { useGet } from '../../components/admin/hooks'
 import { Empty, ErrorBox, Loading } from '../../components/admin/ui'
@@ -27,6 +29,7 @@ export default function Dashboard() {
             <div className="stat"><b>{data.checked_in_now}</b>{t('checked_in_now')}</div>
             <div className="stat"><b>{data.unsynced_rejections}</b>{t('unsynced_rejections')}</div>
           </div>
+          <GettingStarted />
           <div className="card" style={{ marginTop: '1rem' }}>
             <h3>{t('by_project')}</h3>
             <Empty show={rows.length === 0} />
@@ -45,5 +48,29 @@ export default function Dashboard() {
         </>
       )}
     </>
+  )
+}
+
+// Where things live in the app. Links are shown only for screens this user may open.
+function GettingStarted() {
+  const t = useAT()
+  const { can } = useSession()
+  const [open, setOpen] = useState(() => localStorage.getItem('fs.gs.hidden') !== '1')
+  const toggle = () => { localStorage.setItem('fs.gs.hidden', open ? '1' : '0'); setOpen(!open) }
+  return (
+    <div className="card" style={{ marginTop: '1rem' }}>
+      <div className="row" style={{ marginBottom: 0 }}><h3 style={{ margin: 0 }}>{t('getting_started')}</h3>
+        <button className="small secondary" onClick={toggle}>{open ? t('close') : t('open')}</button></div>
+      {open && (
+        <ol className="steps">
+          {can('users.manage_surveyors') && <li><Link to="/admin/users">Users</Link> → <b>New user</b>: create admins, assistant admins and surveyors. A temporary password is generated; they choose their own at first login. Use <b>Reset password</b> when someone forgets theirs.</li>}
+          <li><Link to="/admin/projects">Projects</Link> → <b>New project</b>: brief, target audience, goals and target count. Open the project to assign surveyors and upload documents.</li>
+          {can('questionnaires.edit') && <li>Inside the project, under <b>Questionnaires</b>, type a title and press <b>Create</b>. The builder opens: add sections and questions (single or multiple choice, rating, short or long text, number), branching with <b>Show only if</b>, then <b>Validate</b> and <b>Save draft</b>.</li>}
+          {can('questionnaires.approve') && <li><Link to="/admin/approvals">Approvals</Link>: approve the draft. Surveyors only see the approved version. Set the project status to <b>active</b> so assigned surveyors see it.</li>}
+          {can('connector.use') && <li><Link to="/admin/claude">Connect Claude</Link>: let Claude draft questionnaires from the project brief and documents, and analyse results.</li>}
+          {can('settings.manage') && <li><Link to="/admin/settings">Settings</Link>: location interval, check-out hour, languages, password rules, speech-to-text and upload limits.</li>}
+        </ol>
+      )}
+    </div>
   )
 }

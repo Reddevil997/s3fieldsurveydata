@@ -11,14 +11,19 @@ You land on **Dashboard** after logging in. The menu on the left has:
 | Screen | What you do there |
 |---|---|
 | Dashboard | Surveys today, surveyors checked in now, active projects. |
-| Users | Create, edit, deactivate or delete surveyors and reset passwords. Deactivating signs the person out at once. Only Superroot creates Admins. |
+| Users | Create, edit, deactivate or delete Admins, Assistant Admins and Surveyors, and reset passwords. All three admin roles can do this. A temporary password is generated; the person chooses their own at their next login. Deactivating signs the person out at once. |
 | Projects | Create a project (brief, target audience, goals), upload tagged documents, assign surveyors, see progress per surveyor. |
 | Questionnaires (inside a project) | Build questions in the visual builder or as JSON, press **Validate**, then save a draft. |
 | Approvals | Approve a draft questionnaire. Surveyors only see approved versions. Once used by surveys a version is frozen, so changes become a new version. |
 | Surveys | Every submitted survey with answers, location, flags, recordings, transcripts and the Field Insights thread. You can reply to a surveyor's insights and mark them reviewed. |
 | Map | Live position of every checked-in surveyor, their trail for a day, and the ground covered. |
 | Exports | Create an Excel or CSV export for a project and date range, then download it. |
-| Audit log | Who changed what and when. |
+| Audit log | Who changed what and when (Superroot). |
+| Settings | Superroot only: location interval, live map refresh, check-out hour, timezone, languages, password and lockout rules, speech-to-text provider and key, upload limits. Changes apply at once. |
+| Connect Claude | The connector address and step-by-step instructions for adding the app to your Claude. |
+
+**Your own password:** use **Change password** at the top of the screen. After an admin resets it, the app asks
+you to choose a new one before anything else.
 
 ### Using Claude with the app
 

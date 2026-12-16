@@ -11,9 +11,10 @@ def auto_checkout(timestamp: int) -> int:
     from app.core.config import get_settings
     from app.core.db import session_factory
     from app.modules.locations.service import LocationService
+    from app.modules.settings.service import effective_settings
 
     with session_factory()() as session:
-        return LocationService(session, get_settings()).auto_checkout()
+        return LocationService(session, effective_settings(session, get_settings())).auto_checkout()
 
 
 # ---- transcription (recordings workstream) -------------------------------------------------
@@ -24,6 +25,7 @@ def transcribe_pending(timestamp: int) -> int:
     from app.core.config import get_settings
     from app.core.db import session_factory
     from app.modules.recordings.service import RecordingsService
+    from app.modules.settings.service import effective_settings
 
     with session_factory()() as session:
-        return RecordingsService(session, get_settings()).process_pending()
+        return RecordingsService(session, effective_settings(session, get_settings())).process_pending()

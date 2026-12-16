@@ -18,3 +18,7 @@ from app.api.v1 import audit, dashboard, exports, locations, surveys, sync  # no
 
 for _r in (surveys, sync, locations, dashboard, exports, audit):
     api_router.include_router(_r.router)
+
+from app.api.v1 import settings  # noqa: E402  runtime settings
+
+api_router.include_router(settings.router)

@@ -41,6 +41,13 @@ const en = {
   actor: 'Actor', action: 'Action', target: 'Target', via: 'Via', time: 'Time', details: 'Details',
   choose: 'Choose…', deleted_entry: 'This entry was deleted.', admins_reply_only: 'Admins can reply to the surveyor\'s entries.',
   flagged_today: 'Flagged today', rows: 'rows',
+  temp_password: 'Temporary password', temp_password_for: 'Temporary password for', generate: 'Generate',
+  copy: 'Copy', close: 'Close',
+  temp_password_hint: 'Give this password to the person privately. At their next login the app asks them to choose their own.',
+  reset_hint: 'The person is signed out everywhere and must choose a new password at their next login.',
+  settings: 'Settings', connect_claude: 'Connect Claude', reset_default: 'Use default', default_value: 'Default',
+  changed_from_default: 'changed', secret_set: 'A key is saved. Type a new one to replace it.', secret_unset: 'No key saved.',
+  save_changes: 'Save changes', no_changes: 'No changes to save.', getting_started: 'Getting started',
   review_queue: 'Impressions to review', survey: 'Survey', not_available: 'This part of the server is not available yet.',
 }
 export type AdminKey = keyof typeof en

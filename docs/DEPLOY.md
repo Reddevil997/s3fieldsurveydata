@@ -37,6 +37,13 @@ Set at least:
 | `FS_FILE_URL_SECRET` | a long random value (signs file download links) |
 | `FS_STT_PROVIDER` | `none` (default), `sarvam` (short clips, needs `FS_STT_API_KEY`), `google` (files up to about 10 MB, needs `FS_STT_API_KEY`) or `whisper` (`FS_STT_WHISPER_URL` of a self-hosted OpenAI-compatible Whisper server; best for long Telugu and Hindi interviews) |
 
+Business settings (intervals, languages, password rules, transcription, upload limits) can also be
+changed by Superroot in the app under **Settings**. Values saved there override `.env` without a restart.
+
+No domain yet? Use the free `sslip.io` name for the server's IP, for example
+`FS_DOMAIN=34-44-240-59.sslip.io` and `FS_PUBLIC_BASE_URL=https://34-44-240-59.sslip.io`. Caddy gets a
+real certificate for it, so HTTPS and the Claude connector work. Switch to your own domain later.
+
 ## 4. Start
 
 ```bash

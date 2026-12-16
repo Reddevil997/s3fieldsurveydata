@@ -32,10 +32,41 @@ same pull request and called out at the top of the PR description. The generated
 | POST | /users | `{username,full_name,phone?,role,password,preferred_language}` |
 | GET/PATCH/DELETE | /users/{id} | PATCH `{full_name?,phone?,preferred_language?}`; DELETE is soft |
 | POST | /users/{id}/deactivate, /users/{id}/activate, /users/{id}/reset-password | |
-| GET | /config | business configuration for clients (intervals, limits, languages) |
+| GET | /config | business configuration for clients (intervals, limits, languages), including Superroot's runtime settings |
 | GET | /health | |
 
 User: `{id,username,full_name,phone,role,status,must_change_password,preferred_language,created_at}`.
+
+Account management rules (changed 16 Dec 2026, owner decision): Superroot, Admin and Assistant Admin
+may each create, edit, deactivate, delete and reset the password of **Admin, Assistant Admin and
+Surveyor** accounts (`users.manage_admins`, `users.manage_assistant_admins`,
+`users.manage_surveyors` are in all three admin roles). Nobody manages a Superroot account or their
+own account through `/users`; Superroot accounts come only from the bootstrap command.
+`POST /users` and `reset-password` set `must_change_password: true`; clients must send such a user
+to `POST /auth/change-password` before anything else, which clears it.
+
+## Runtime settings (Superroot)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /settings | `{groups:[{key,label}], items:[SettingItem]}` |
+| PATCH | /settings | `{changes:{key: value|null}}` → same as GET. `null` resets a key to the server default (.env) |
+
+SettingItem: `{key,group,label,help,kind:"int"|"str"|"choice"|"languages"|"timezone"|"url",min,max,unit,
+choices,secret,value,default,has_value,overridden}`. Secret items (`stt_api_key`) are write-only:
+`value` and `default` are always `null`; an empty string in `changes` keeps the stored secret.
+
+Rules (implemented in `app/modules/settings`): requires `settings.manage` (Superroot), else 403.
+Editable keys: field operations (`location_interval_seconds`, `live_position_refresh_seconds`,
+`auto_checkout_hour_local`, `timezone`, `location_retention_days`, `trail_distance_flag_meters`,
+`languages`), security (`session_ttl_hours`, `login_max_failures`, `login_lockout_minutes`,
+`password_min_length`), transcription (`stt_provider`, `stt_api_key`, `stt_whisper_url`,
+`stt_model`, `stt_timeout_seconds`) and uploads (`max_upload_bytes`, `recording_max_upload_bytes`,
+`upload_chunk_bytes`). Any other key, a wrong type or an out-of-range value → 422 with
+`details[].field` = the key. Cross-checks: chunk size ≤ recording size; `whisper` needs a URL;
+`sarvam`/`google` need an API key. Overrides are stored in `app_settings` and apply to the next
+request, background job and connector call without a restart; `/v1/config` reflects them.
+Changes are audited as `settings.update` with the key names only.
 
 ## Projects and assignments (workstream: projects-questionnaires)
 
